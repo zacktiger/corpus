@@ -1,75 +1,65 @@
 # corpus
 
-Turn a messy pile of writing (notes, Obsidian vaults, Word docs, PDFs, drafts) into one standardized corpus you can actually browse: a tree of sections, short summaries at every level, and the original text kept exactly as it was.
+Collect your writing from the apps and folders where it lives (Obsidian, Word documents, Joplin, Notion exports) and store it as one standardized library of folders, organized the way you choose: a few broad folders or many fine-grained ones. Your original files are never touched.
 
-> **Status: planning.** Nothing below is built yet. This README is the design the code will be built against.
+> **Status: planning.** Nothing below is built yet. See [docs/product-design.md](docs/product-design.md) for the full design.
 
 ## The problem
 
-People write in many places and formats. After a few years that adds up to thousands of files: Obsidian notes full of `[[wikilinks]]`, `.docx` essays, exported PDFs, loose `.txt` drafts. Each one has its own structure, or none. The corpus gets too big to read and too inconsistent to search well.
+People write in many places and formats. After a few years that adds up to thousands of files: Obsidian notes full of `[[wikilinks]]`, `.docx` essays, scanned PDFs called `scan_0034.pdf`, notes in Joplin and Notion. Each place has its own structure, or none. The pile gets too big to browse and too inconsistent to search.
 
-`corpus` reads all of it and writes one consistent output:
+`corpus` reads all of it and builds one consistent library:
 
-- **The original text, intact.** Nothing is paraphrased away. Every summary points back to the exact source passage.
-- **A tree.** Each document is broken into sections from its own headings or layout, and documents are grouped into folders and topics.
-- **Layered summaries.** One line per section, a paragraph per document, an overview per folder or topic. Read the top, drill down when something matters.
-- **One format.** Markdown + YAML frontmatter for people, JSON for tools, whatever the input was.
+- **Organized your way.** Two settings: *granularity* (Conservative, Balanced, Liberal) and *departure* (Keep your folders, Blend, or Rebuild from content). Liberal folders always nest inside Balanced ones, and Balanced inside Conservative.
+- **Previewed before anything is written.** The three options are shown side by side, with treemaps, a before/after flow chart and folder statistics. Applying a plan can be undone.
+- **One standard format.** Every document becomes a Markdown file with consistent frontmatter and naming, linked back to its original.
+- **Titles that mean something.** Placement uses the title when it is informative and the body when it isn't (`Untitled`, `Document1`, `scan_0034`), and replaces junk titles with ones derived from the text.
+- **Stable.** New files join existing folders. Your pins, locks and renames survive every run, and reorganizing only happens when you ask.
+- **Local and free.** Organizing needs no LLM. An optional local model (via Ollama) polishes folder names and titles.
 
-## Inputs (planned)
+## Sources (planned)
 
-| Source | Notes |
+`corpus init --discover` finds sources from known config paths, shows them, and ingests only the ones you confirm.
+
+| Source | Access |
 |---|---|
-| Markdown / Obsidian vaults | frontmatter, tags, `[[wikilinks]]`, embeds, backlinks |
-| Word (`.docx`) | headings, lists, tables, comments |
-| PDF | text PDFs first; scanned PDFs via OCR later |
-| Plain text, HTML | treated as single-section docs unless structure is found |
+| Documents / OneDrive (incl. Word) | file scan; cloud-only placeholder files are skipped, not downloaded |
+| Obsidian | vaults listed in Obsidian's config; frontmatter, wikilinks, `==highlights==` |
+| Joplin | its local Data API, or a read-only snapshot of its database |
+| Notion | the official Markdown export zip |
+| OneNote | later, via Microsoft Graph |
 
-## Output layout
+Formats: Markdown, `.docx`, text PDFs, `.txt`, HTML. Scanned PDFs (OCR) come later.
 
-```
-corpus-out/
-  index.md                 # the whole tree, one line per node
-  manifest.json            # every document: id, source path, type, content hash, dates
-  docs/<doc-id>/
-    original.<ext>         # untouched copy of the source
-    text.md                # full extracted text, normalized Markdown
-    summary.md             # document summary + section summaries
-    doc.json               # metadata, section tree, links, per-node summaries with source spans
-  topics/<topic>.md        # overviews that span documents
-```
-
-## Pipeline
+## Output
 
 ```
-discover → extract → normalize → structure → summarize → link → emit
+corpus-library/                     # outside OneDrive by default
+  index.md
+  Vendor Contracts/
+    Q3 Vendor Pricing Review.md     # frontmatter: id, source path, original title, why it was placed here
+  Journal/2026/
+    2026-03-05 Daily Note.md
+  _Unsorted/
 ```
 
-1. **Discover** walk input folders, hash every file, skip what hasn't changed since the last run.
-2. **Extract** pull text and structure out of each format.
-3. **Normalize** convert to one Markdown dialect, clean whitespace and encoding, keep a map back to the source.
-4. **Structure** build the section tree from headings (or font size and layout for PDFs).
-5. **Summarize** bottom-up: sections, then documents, then folders and topics. Each summary stores the spans it came from.
-6. **Link** resolve wikilinks, build backlinks, flag exact and near duplicates.
-7. **Emit** write the output layout above.
+Plus `preview.html` (compare the presets) and `report.html` (treemap or sunburst of the library, sources by app, words written per month, a daily-note calendar, health checks).
 
 ## Principles
 
-- **Originals are read-only.** `corpus` never edits the source files.
-- **Traceable.** Any summary line can be followed back to the text it came from.
-- **Incremental.** Re-running only reprocesses changed files.
-- **Local-first.** Extraction and structuring work offline. The summarizer is pluggable: a hosted LLM, a local model, or none (tree + text only).
+- **Sources are read-only.** A CI test hashes the input tree before and after every run. App databases are read from copies. The library holds standardized copies, never hardlinks.
+- **Nothing written without a preview**, and every apply can be undone.
+- **No surprises.** Offline by default, no auto-ingest of new sources, nothing silently dropped.
+- **Works without an LLM.** Models only polish names and titles.
 
 ## Roadmap
 
-- [ ] Markdown / Obsidian ingest and the canonical document schema
-- [ ] Section tree + `index.md` emitter
-- [ ] `.docx` and text-PDF extraction
-- [ ] Pluggable summarizer with source spans
-- [ ] Wikilinks, backlinks, duplicate detection
-- [ ] Incremental runs from content hashes
-- [ ] Topic clustering across documents
-- [ ] OCR for scanned PDFs
-- [ ] A small viewer for browsing the tree
+- **Stage 0** the organizer as a standalone, pure component, tested on public datasets with known hierarchies (20 Newsgroups, DBpedia Classes) before anything else is built
+- **Stage 1** real files: discovery, Obsidian and Documents ingest, owner-labelled evaluation, `preview.html`
+- **Stage 2** apply, undo and the standardized library; `report.html` charts; pins, locks and renames
+- **Stage 3** Joplin and Notion; local-LLM folder names and titles
+- **Stage 4** search and an MCP server for AI assistants
+- **Stage 5** local summaries, highlighting the important parts of notes, a local viewer, OneNote
 
 ## License
 
