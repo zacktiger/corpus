@@ -1,0 +1,266 @@
+"""Stage-0 evaluation: run every organizer gate on one dataset and report pass/fail.
+
+Gates and thresholds come from docs/product-design.md section 9. Thresholds were fixed before the
+first run and are not tuned to pass.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import time
+from collections import Counter
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+
+import numpy as np
+from sklearn.cluster import KMeans
+
+from ..organize.core import organize, organize_presets
+from ..organize.embed import Embedder
+from ..organize.naming import MAX_NAME
+from ..organize.titles import doc_vectors
+from ..organize.types import PRESETS, DocFeatures, Levels, Prefs
+from .datasets import corrupt_titles
+from .metrics import (
+    is_special,
+    leaf_assignment,
+    moved_share,
+    nesting_violations,
+    scores,
+    topic_leaf_count,
+)
+
+
+@dataclass
+class Gate:
+    name: str
+    passed: bool
+    value: str
+    threshold: str
+
+
+@dataclass
+class Report:
+    dataset: str
+    n_docs: int
+    embedder: str
+    gates: list[Gate] = field(default_factory=list)
+    details: dict = field(default_factory=dict)
+
+    def add(self, name: str, passed: bool, value, threshold: str) -> None:
+        self.gates.append(Gate(name, bool(passed), str(value), threshold))
+
+    @property
+    def passed(self) -> bool:
+        return all(g.passed for g in self.gates)
+
+    def markdown(self) -> str:
+        lines = [f"### {self.dataset}  ({self.n_docs} documents, embedder `{self.embedder}`)", "",
+                 "| Gate | Result | Value | Threshold |", "|---|---|---|---|"]
+        for g in self.gates:
+            lines.append(f"| {g.name} | {'PASS' if g.passed else '**FAIL**'} | {g.value} | {g.threshold} |")
+        return "\n".join(lines)
+
+    def to_json(self) -> str:
+        return json.dumps({"dataset": self.dataset, "n_docs": self.n_docs, "embedder": self.embedder,
+                           "passed": self.passed, "gates": [g.__dict__ for g in self.gates],
+                           "details": self.details}, indent=1, default=float)
+
+
+def _kmeans_scores(docs, vecs, idx_of, assign: dict[str, str], gold_key: str, seed: int = 0) -> tuple[dict, dict]:
+    """Our scores and k-means scores at the same k, on the same documents and vectors."""
+    ids = [d for d in assign if d in idx_of]
+    gold = [docs[idx_of[d]].labels[gold_key] for d in ids]
+    ours = scores([assign[d] for d in ids], gold)
+    k = max(2, len(set(assign[d] for d in ids)))
+    km = KMeans(n_clusters=k, n_init=3, random_state=seed).fit_predict(vecs[[idx_of[d] for d in ids]])
+    return ours, scores(list(km), gold)
+
+
+def _section_placement(docs: list[DocFeatures], plan) -> tuple[float, int]:
+    """Share of labelled daily-note sections linked to a folder whose majority label matches."""
+    homes = plan.homes()
+    by_id = {d.id: d for d in docs}
+    majority: dict[str, str] = {}
+    groups: dict[str, list[str]] = {}
+    for d, f in homes.items():
+        lab = by_id[d].labels.get("fine")
+        if lab and not is_special(f):
+            groups.setdefault(f, []).append(lab)
+    for f, labs in groups.items():
+        majority[f] = Counter(labs).most_common(1)[0][0]
+    links = {(m.doc_id, m.section): m.folder_id for m in plan.members if m.role == "link"}
+    total = ok = 0
+    for d in docs:
+        if d.labels.get("kind") != "daily":
+            continue
+        for s_idx, s in enumerate(d.sections):
+            if not s.label:
+                continue
+            total += 1
+            f = links.get((d.id, s_idx))
+            ok += int(f is not None and majority.get(f) == s.label)
+    return (ok / total if total else 1.0), total
+
+
+def evaluate(
+    name: str,
+    docs: list[DocFeatures],
+    embed: Embedder,
+    matched: list[tuple[str, str]],
+    levels: Levels | None = None,
+    prefs: Prefs | None = None,
+    title_sample: int | None = 6000,
+    seed: int = 0,
+) -> Report:
+    """`matched` pairs a plan level with a gold label key, e.g. [("top", "coarse"), ("conservative", "fine")].
+    "top" means level-1 folders; a preset name means that preset's leaf folders."""
+    base = prefs or Prefs()
+    if levels is not None:
+        base = replace(base, levels=levels)
+    rep = Report(name, len(docs), getattr(embed, "name", "?"))
+
+    # Warm the embedding cache, then time the organizer itself.
+    organize_presets(docs, base, embed=embed)
+    t0 = time.perf_counter()
+    plans = organize_presets(docs, base, embed=embed)
+    secs = time.perf_counter() - t0
+    per10k = secs * 10_000 / max(len(docs), 1)
+    rep.add("Speed: all three presets, per 10k documents (cached vectors)", per10k < 120, f"{per10k:.1f} s",
+            "< 120 s")
+
+    # Structure: nesting and monotonic folder counts.
+    counts = {g: topic_leaf_count(plans[g]) for g in PRESETS}
+    nest = nesting_violations(plans["balanced"], plans["conservative"]) + nesting_violations(
+        plans["liberal"], plans["balanced"])
+    rep.add("Nesting: finer folders sit inside one coarser folder", nest == 0, f"{nest} violations", "0")
+    mono = counts["conservative"] < counts["balanced"] < counts["liberal"]
+    rep.add("Monotonic: folder count C < B < L", mono,
+            f"{counts['conservative']} < {counts['balanced']} < {counts['liberal']}", "strict")
+    sizes = {}
+    for g in PRESETS:
+        c = Counter(f for f in plans[g].homes().values() if not is_special(f))
+        v = sorted(c.values())
+        sizes[g] = {"leaves": len(v), "median": float(np.median(v)) if v else 0, "max": max(v) if v else 0}
+    rep.details["leaf_sizes"] = sizes
+
+    # Names.
+    bad = []
+    for g in PRESETS:
+        sib: dict = {}
+        for f in plans[g].folders:
+            sib.setdefault(f.parent, []).append(f.name.lower())
+            if len(f.name) > MAX_NAME or any(ch in f.name for ch in '<>:"/\\|?*'):
+                bad.append(f.name)
+        bad += [n for names in sib.values() for n, c in Counter(names).items() if c > 1]
+    rep.add("Folder names: <= 40 chars, legal, unique among siblings", not bad, f"{len(bad)} bad", "0")
+
+    unsorted = sum(1 for f in plans["balanced"].homes().values() if f == "f_unsorted") / max(len(docs), 1)
+    rep.add("_Unsorted share", unsorted <= 0.10, f"{unsorted:.1%}", "<= 10%")
+
+    # Determinism: same input in another order gives a byte-identical plan.
+    shuffled = list(docs)
+    random.Random(seed + 7).shuffle(shuffled)
+    again = organize_presets(shuffled, base, embed=embed)
+    same = all(again[g].to_json() == plans[g].to_json() for g in PRESETS)
+    rep.add("Deterministic: shuffled input gives byte-identical plans", same, same, "True")
+
+    # Seed stability.
+    other = organize(docs, replace(base, seed=seed + 1, granularity="balanced"), embed=embed)
+    a, b = leaf_assignment(plans["balanced"]), leaf_assignment(other)
+    common = sorted(set(a) & set(b))
+    from sklearn.metrics import adjusted_rand_score
+
+    ari = adjusted_rand_score([a[d] for d in common], [b[d] for d in common]) if common else 1.0
+    rep.add("Seed stability (ARI, balanced)", ari >= 0.9, f"{ari:.3f}", ">= 0.9")
+
+    # Churn: add 10% new documents to an applied plan.
+    rng = random.Random(seed)
+    held = set(rng.sample([d.id for d in docs], max(1, len(docs) // 10)))
+    old_docs = [d for d in docs if d.id not in held]
+    p0 = organize(old_docs, replace(base, granularity="balanced"), embed=embed)
+    p1 = organize(docs, replace(base, granularity="balanced"), prior=p0, embed=embed)
+    churn = moved_share(p0, p1)
+    rep.add("Churn: +10% new files (incremental) moves existing files", churn <= 0.05, f"{churn:.1%}", "<= 5%")
+    p2 = organize(docs, replace(base, granularity="balanced", replan=True), prior=p0, embed=embed)
+    rep.details["replan_moved_share"] = moved_share(p0, p2)
+
+    # Departure = blend must re-home misfiled documents and keep correctly filed ones.
+    if any(d.folder for d in docs) and matched[0][1] in docs[0].labels:
+        key = matched[0][1]
+        top = leaf_assignment(plans["balanced"], level=1)
+        lab = {d.id: d.labels.get(key) for d in docs}
+        folder_major = {}
+        for f in {d.folder for d in docs}:
+            c = Counter(lab[d.id] for d in docs if d.folder == f and lab[d.id] is not None)
+            if c:
+                folder_major[f] = c.most_common(1)[0][0]
+        top_major = {f: Counter(lab[d] for d in top if top[d] == f and lab[d]).most_common(1)[0][0]
+                     for f in set(top.values())}
+        ids = [d.id for d in docs if d.id in top and lab[d.id] is not None]
+        stray = [i for i in ids if folder_major.get(next(x.folder for x in docs if x.id == i)) != lab[i]]
+        loyal = [i for i in ids if i not in set(stray)]
+        re = sum(top_major[top[i]] == lab[i] for i in stray) / max(len(stray), 1)
+        kept = sum(top_major[top[i]] == lab[i] for i in loyal) / max(len(loyal), 1)
+        if base.departure == "blend":
+            rep.add("Blend re-homes misfiled documents", re >= 0.9, f"{re:.0%} of {len(stray)}", ">= 90%")
+            rep.add("Blend keeps correctly filed documents", kept >= 0.95, f"{kept:.0%} of {len(loyal)}", ">= 95%")
+
+    # Quality at matched levels, against k-means with the same k on the same vectors. k-means sees
+    # only content, so the comparison uses departure = rebuild (no pull from existing folders).
+    if base.departure != "rebuild" and any(d.folder for d in docs):
+        plans = organize_presets(docs, replace(base, departure="rebuild"), embed=embed)
+    vecs, _, _ = doc_vectors(sorted(docs, key=lambda d: d.id), embed, base.title_mode, base.title_weight)
+    sorted_docs = sorted(docs, key=lambda d: d.id)
+    idx_of = {d.id: i for i, d in enumerate(sorted_docs)}
+    quality = {}
+    for level, key in matched:
+        plan = plans["conservative" if level == "top" else level]
+        assign = leaf_assignment(plan, level=1 if level == "top" else None)
+        assign = {d: f for d, f in assign.items() if key in sorted_docs[idx_of[d]].labels}
+        ours, km = _kmeans_scores(sorted_docs, vecs, idx_of, assign, key, seed)
+        quality[f"{level}~{key}"] = {"ours": ours, "kmeans": km}
+        rep.add(f"Quality {level} vs gold '{key}': AMI vs k-means (k={ours['k_pred']})",
+                ours["ami"] >= km["ami"], f"{ours['ami']:.3f} vs {km['ami']:.3f}", ">= k-means")
+    rep.details["quality"] = quality
+
+    # Section placement for multi-topic daily notes (only datasets that have them).
+    if any(d.labels.get("kind") == "daily" for d in docs):
+        share, total = _section_placement(docs, plans["balanced"])
+        rep.add("Daily-note sections linked to the right folder", share >= 0.8, f"{share:.1%} of {total}", ">= 80%")
+
+    # Title vs body: on a sample, with 30% junk titles vs clean.
+    fine_level, fine_key = matched[-1]
+    sample = docs if not title_sample or len(docs) <= title_sample else \
+        random.Random(seed).sample(docs, title_sample)
+    junk = corrupt_titles(sample, 0.3, seed)
+    title_res = {}
+    for mode in ("blend", "concat", "gated_concat", "body"):
+        row = {}
+        for label, data in (("clean", sample), ("junk", junk)):
+            pl = organize(data, replace(base, title_mode=mode, granularity=fine_level if fine_level != "top"
+                                        else "conservative"), embed=embed)
+            asg = leaf_assignment(pl, level=1 if fine_level == "top" else None)
+            ids = [d.id for d in data if d.id in asg and fine_key in d.labels]
+            lab = {d.id: d.labels.get(fine_key) for d in data}
+            row[label] = scores([asg[i] for i in ids], [lab[i] for i in ids])
+        title_res[mode] = row
+    rep.details["title_modes"] = title_res
+    default = base.title_mode
+    drop = title_res[default]["clean"]["pair_f1"] - title_res[default]["junk"]["pair_f1"]
+    rep.add(f"Junk-title robustness ({default}): pair-F1 lost with 30% junk titles", drop <= 0.03,
+            f"{drop * 100:.1f} pts", "<= 3 pts")
+    if default == "blend":
+        b, c = title_res["blend"]["junk"]["pair_f1"], title_res["concat"]["junk"]["pair_f1"]
+        rep.add("Title blend >= concat baseline (pair-F1, 30% junk)", b >= c - 0.005,
+                f"{b:.3f} vs {c:.3f}", ">= concat (0.5 pt tolerance)")
+    return rep
+
+
+def save(report: Report, out_dir: str | Path) -> None:
+    out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    slug = report.dataset.lower().replace(" ", "-")
+    (out / f"{slug}.json").write_text(report.to_json(), encoding="utf-8")
+    (out / f"{slug}.md").write_text(report.markdown() + "\n", encoding="utf-8")
