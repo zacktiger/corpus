@@ -116,6 +116,8 @@ def evaluate(
 ) -> Report:
     """`matched` pairs a plan level with a gold label key, e.g. [("top", "coarse"), ("conservative", "fine")].
     "top" means level-1 folders; a preset name means that preset's leaf folders."""
+    from ..memory import guard
+
     base = prefs or Prefs()
     if levels is not None:
         base = replace(base, levels=levels)
@@ -130,6 +132,7 @@ def evaluate(
     rep.add("Speed: all three presets, per 10k documents (cached vectors)", per10k < 120, f"{per10k:.1f} s",
             "< 120 s")
 
+    guard("evaluation")
     # Structure: nesting and monotonic folder counts.
     counts = {g: topic_leaf_count(plans[g]) for g in PRESETS}
     nest = nesting_violations(plans["balanced"], plans["conservative"]) + nesting_violations(
@@ -159,6 +162,7 @@ def evaluate(
     unsorted = sum(1 for f in plans["balanced"].homes().values() if f == "f_unsorted") / max(len(docs), 1)
     rep.add("_Unsorted share", unsorted <= 0.10, f"{unsorted:.1%}", "<= 10%")
 
+    guard("evaluation")
     # Determinism: same input in another order gives a byte-identical plan.
     shuffled = list(docs)
     random.Random(seed + 7).shuffle(shuffled)
@@ -166,6 +170,7 @@ def evaluate(
     same = all(again[g].to_json() == plans[g].to_json() for g in PRESETS)
     rep.add("Deterministic: shuffled input gives byte-identical plans", same, same, "True")
 
+    guard("evaluation")
     # Seed stability.
     other = organize(docs, replace(base, seed=seed + 1, granularity="balanced"), embed=embed)
     a, b = leaf_assignment(plans["balanced"]), leaf_assignment(other)
@@ -175,6 +180,7 @@ def evaluate(
     ari = adjusted_rand_score([a[d] for d in common], [b[d] for d in common]) if common else 1.0
     rep.add("Seed stability (ARI, balanced)", ari >= 0.9, f"{ari:.3f}", ">= 0.9")
 
+    guard("evaluation")
     # Churn: add 10% new documents to an applied plan.
     rng = random.Random(seed)
     held = set(rng.sample([d.id for d in docs], max(1, len(docs) // 10)))
@@ -230,6 +236,7 @@ def evaluate(
         share, total = _section_placement(docs, plans["balanced"])
         rep.add("Daily-note sections linked to the right folder", share >= 0.8, f"{share:.1%} of {total}", ">= 80%")
 
+    guard("evaluation")
     # Title vs body: on a sample, with 30% junk titles vs clean.
     fine_level, fine_key = matched[-1]
     sample = docs if not title_sample or len(docs) <= title_sample else \

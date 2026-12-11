@@ -46,8 +46,24 @@ def cmd_eval(args) -> int:
     from .eval.run import evaluate, save
     from .organize import Levels, get_embedder
 
+    from .memory import MemoryLow, describe, guard, peak_rss
+
+    print(describe(), flush=True)
+    try:
+        guard("startup")
+    except MemoryLow as e:
+        print(e, file=sys.stderr)
+        return 3
     cache = CACHE / "embeddings" / f"{args.dataset}-{args.embedder}.npz"
-    emb = get_embedder(args.embedder, cache=None if args.embedder == "hashing" else cache)
+    emb = get_embedder(args.embedder, cache=None if args.embedder == "hashing" else cache, progress=True)
+    try:
+        return _run_eval(args, emb, ds, evaluate, save, Levels, peak_rss)
+    except MemoryLow as e:
+        print(e, file=sys.stderr)
+        return 3
+
+
+def _run_eval(args, emb, ds, evaluate, save, Levels, peak_rss) -> int:
     if args.dataset == "synthetic":
         docs = ds.synthetic(seed=args.seed)
         rep = evaluate("Synthetic", docs, emb, [("top", "coarse"), ("balanced", "fine")], seed=args.seed)
@@ -72,8 +88,13 @@ def cmd_eval(args) -> int:
         return 2
     if hasattr(emb, "save"):
         emb.save()
+    peak = peak_rss()
+    if peak:
+        rep.details["peak_memory_gb"] = round(peak / 2**30, 2)
     save(rep, args.out)
     print(rep.markdown())
+    if peak:
+        print(f"peak memory: {peak / 2**30:.2f} GB")
     return 0 if rep.passed else 1
 
 
