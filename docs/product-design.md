@@ -1,7 +1,7 @@
 # corpus: product design
 
-**Status:** draft v0.2 · 2026-12-11 · no code yet
-**How this was produced:** six reviewers, each with a fixed role (product manager, UX designer, systems architect, ML/IR engineer, heavy user, skeptic/competitive analyst), debated in three rounds. Rounds 1–2 set the foundations. Round 3 redesigned the product around scope decisions from the owner (§2). This document records the consensus, how each disagreement was decided, and the dissent that remains (§19). Claims about other products, apps and models carry a source link. Numbers marked *(guess)* are targets to calibrate, not measurements.
+**Status:** draft v0.3 · 2026-12-11 · no code yet
+**How this was produced:** six reviewers, each with a fixed role (product manager, UX designer, systems architect, ML/IR engineer, heavy user, skeptic/competitive analyst), debated in three rounds. Rounds 1–2 set the foundations. Round 3 redesigned the product around scope decisions from the owner (§2). This document records the consensus, how each disagreement was decided, and the dissent that remains (§20). Claims about other products, apps and models carry a source link. Numbers marked *(guess)* are targets to calibrate, not measurements.
 
 ---
 
@@ -14,7 +14,7 @@
 
 The user compares the options side by side, with charts, before anything is written. Applying a plan can be undone, and the original files are never modified.
 
-The organizer is the core. It is built and tested first as a **standalone component** against public datasets with known hierarchies, then against the owner's own files. Nothing else moves forward until it passes (§9). Search, the MCP server, local summaries and highlighting come after it and are built on the same store.
+The organizer is the core. It is built and tested first as a **standalone component** against public datasets with known hierarchies, then against the owner's own files. Nothing else moves forward until it passes (§9). An optional **simplified copy** merges duplicates, then uses a local LLM to restructure each note and cut the fluff. It is written to a separate folder with every fact checked against the source (§13). Search, the MCP server, local summaries and highlighting come after the organizer and are built on the same store.
 
 ## 2. Owner decisions (binding)
 
@@ -26,6 +26,7 @@ The organizer is the core. It is built and tested first as a **standalone compon
 6. **Free local LLMs only.** Target hardware: NVIDIA RTX 2050 with 4 GB VRAM, 15.4 GB RAM, Ryzen 7 5800HS.
 7. **The first version is for the owner's files only.** Evaluation uses the owner's corpus plus public and synthetic data.
 8. Highlighting important parts comes later. The phase-1 data model must support it.
+9. **An option to simplify:** cut duplicates, then have the LLM restructure each note and cut the fluff. The result is written to a separate folder (§13).
 
 ## 3. Positioning
 
@@ -231,7 +232,7 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
 
 **Headline metric (the deciding one): keep rate.** Sample 100 random files from the owner's chosen preset after applying it. The owner would leave **≥85%** where they are and keep **≥80%** of folder names unrenamed *(guesses)*. It is measured at first apply and again after 4 weeks of new files. Below that, the organizer isn't done, whatever F1 says. It is only valid while **0 source bytes have changed**.
 
-**Exit:** stage 0 is done when every public-data gate is green in CI. Stage 1 is done when the owner gates and the keep rate pass. Only then does stage 2 start (§16).
+**Exit:** stage 0 is done when every public-data gate is green in CI. Stage 1 is done when the owner gates and the keep rate pass. Only then does stage 2 start (§17).
 
 ## 10. Sources and connectors
 
@@ -270,6 +271,7 @@ Safety rules:
 |---|---|---|
 | Folder-name polish | ~100–300 short calls | minutes |
 | Derived titles for junk-titled files | ~3k calls *(guess)* | 1–2 h *(guess)* |
+| Simplified copies, Standard or Condensed (§13) | ~400–650 output tokens per 500-word note | ~6–10 h per 1,000 notes; opt-in per folder, overnight |
 | Document summaries (later stage) | 10k × ~150 output tokens | ~21 h, an overnight opt-in, never inside the organizer loop |
 
 **Runtime and models:** Ollama ([GPU requirements](https://docs.ollama.com/gpu): compute capability ≥5.0; Windows driver ≥551.61, so `corpus doctor` checks it).
@@ -301,7 +303,66 @@ All charts are offline and self-contained. Apache ECharts is vendored into Jinja
 
 Every chart has a data-table toggle and a colour-blind-safe palette. No 3D, word clouds or network hairballs.
 
-## 13. Store, IDs and the annotation layer (unchanged foundations)
+## 13. Simplified copies: dedupe, restructure, cut the fluff
+
+`corpus simplify` writes a **second, separate folder** (`corpus-simplified/`, next to the library) with a cleaner version of every note:
+- duplicates merged
+- each note restructured into clear headings and bullets
+- filler removed
+
+The originals and the library (§7) are untouched. Like everything else, the simplified folder is a derived view that can be rebuilt. It mirrors the folder plan the user applied, so simplified notes sit in the same organized folders.
+
+**Three levels**, chosen per folder:
+
+| Level | What it does | LLM |
+|---|---|---|
+| **Light** | merges duplicates and version families into one note; removes boilerplate by rule; normalizes headings, lists and whitespace | none; instant |
+| **Standard** | Light, plus the local LLM rewrites each section into clear headings and bullets and drops filler, hedging and repetition. **Every fact is kept.** | yes |
+| **Condensed** | Standard, plus compression to the key points: decisions, claims, definitions, action items, open questions. Long passages become a short summary that links to the full text. | yes |
+
+**Pipeline:**
+1. **Group duplicates.** Exact duplicates and version families (§8.2) become one simplified note, built from the newest copy and listing every source.
+   - Near-duplicate paragraphs across different notes (MinHash on paragraphs, Jaccard ≥ 0.8) are kept in the oldest note.
+   - Everywhere else, the paragraph is replaced by a link to that note.
+2. **Rule-based fluff removal.** Each removal is logged. Removed by rule:
+   - empty headings and sections
+   - unfilled template placeholders
+   - email signatures and "Sent from my…" lines
+   - unsubscribe and tracking footers
+   - web-clip clutter (navigation, cookie notices, share buttons)
+   - repeated lines and stray whitespace
+3. **LLM restructure** (Standard and Condensed only).
+   - The model sees one section at a time and returns JSON: `{heading, bullets: [{text, source_block_ids}]}`.
+   - It runs on the local model through Ollama with thinking off and a validated output schema (§11).
+4. **Verification of every section:**
+   - **Nothing important lost.** Every number, date, URL, email address, proper noun, `- [ ]` task and wikilink in the source section must appear in the Standard output. In Condensed, anything dropped is listed in the cut log instead.
+   - **Nothing invented.** Every number, date and name in the output must string-match the source blocks it cites. A local entailment (NLI) check is added later (§15).
+   - **On failure,** that section falls back to its Light version, marked `unverified-rewrite`. It is never silently kept.
+5. **Output.** Each note is Markdown with frontmatter: `sources` (every file in the family), `level`, `model`, `prompt_hash`, `compression` (words out ÷ words in) and `verified`. It also gets a sidecar `Note.cuts.md` listing every removed line and paragraph, so the user can audit what disappeared.
+
+**Stability:**
+- Rewrites are cached by `(source hashes, level, model, prompt_hash)`, so only changed notes are rewritten.
+- Edits the user makes in the simplified folder are moved to `_conflicts/`, never overwritten.
+
+**Cost on the target machine** (~20 tok/s, not yet measured): a 500-word note needs ~400–650 output tokens, about 20–35 s.
+- 1,000 notes take ≈ 6–10 hours.
+- 10,000 notes take ≈ 2.5–4 days.
+
+So Standard and Condensed are opt-in per folder, run overnight, can be resumed, and are always preceded by `corpus simplify --estimate`. Light needs no model.
+
+**Gates before Standard and Condensed ship** (thresholds are guesses):
+
+| Check | Gate |
+|---|---|
+| Facts kept (numbers, dates, names, URLs, tasks) in Standard, measured automatically on every run | ≥ 99% |
+| Sentences not supported by the source, in a 50-note audit by the owner | ≤ 2% |
+| Compression | Standard keeps 50–80% of the words, Condensed 15–40% |
+| Owner prefers the simplified note in 30 blind pairs | ≥ 70% |
+| Duplicate families: precision on a sampled audit | ≥ 0.95 |
+
+**Later option, folder digests:** one note per folder that consolidates its notes into a single structured overview, with every bullet linked to the note it came from. It is built only after the Condensed gates pass.
+
+## 14. Store, IDs and the annotation layer (unchanged foundations)
 
 These carry over from v0.1 of this design:
 - **The state store:** one SQLite file (WAL, FTS5, later `sqlite-vec`) is the source of truth. It lives in local app data, not in a synced folder. The library and reports are renders of it.
@@ -314,7 +375,7 @@ These carry over from v0.1 of this design:
   - `kind`, `origin` (import / rule / model / user) and `status` fields
   - the user's existing highlights (`==text==`, docx highlights and comments, PDF annotations where a permissive library can read them) imported as ground truth
 
-## 14. Later stages (designed in v0.1, now sequenced after the organizer)
+## 15. Later stages (designed in v0.1, now sequenced after the organizer)
 
 - **Search:** FTS5 BM25 over sections. The organizer already computes embeddings, so hybrid search (reciprocal rank fusion) is cheap. It becomes the default only if it beats BM25 on 50 owner queries (nDCG@10).
 - **MCP server:** read-only (`search`, `outline`, `get_node`, `get_span`) over the library.
@@ -331,7 +392,7 @@ These carry over from v0.1 of this design:
   - feeds summaries and search, never placement
 - **Viewer:** a local web UI (FastAPI + htmx) that makes preview adjustments and corrections clickable.
 
-## 15. Privacy and safety
+## 16. Privacy and safety
 
 - Everything runs locally. Free local models only, with no paid or cloud LLM APIs.
 - Network use only for connectors the user configures (Joplin's localhost API; later Notion and OneNote).
@@ -339,21 +400,21 @@ These carry over from v0.1 of this design:
 - `.corpusignore` and per-folder exclusions apply to ingestion, embeddings and LLM calls alike.
 - No telemetry.
 
-## 16. Roadmap
+## 17. Roadmap
 
 | Stage | Contents | Exit |
 |---|---|---|
 | **0: organizer core** | `organize()` package, `DocFeatures` fixtures, synthetic set, 20NG and DBpedia loaders, the eval harness (`corpus eval organize`), keyword folder names | all public-data gates in §9 green in CI |
 | **1: real files** | store, stable IDs, annotation table; discovery; Obsidian + Documents/OneDrive ingest (md, docx, txt, text PDF); title gates; `DocFeatures` from real files; `corpus label`; `preview.html` with treemaps, Sankey and histograms | owner gates and **keep rate ≥85%** on a preview |
-| **2: the organizer product** | materializer (generations, journal, `_conflicts`, undo), the standardized library, `corrections.yaml` pins, locks and renames, `--replan`, `report.html` stats | source-safety test passes; a real apply plus undo on the owner's corpus round-trips cleanly |
-| **3: more sources and the LLM** | Joplin, Notion export zip, Ollama folder-name polish (A/B gated), derived titles | each connector's snapshot test; name A/B result |
+| **2: the organizer product** | materializer (generations, journal, `_conflicts`, undo), the standardized library, `corrections.yaml` pins, locks and renames, `--replan`, `report.html` stats, **simplified copies at the Light level** (duplicates merged, rule-based fluff removal) | source-safety test passes; a real apply plus undo on the owner's corpus round-trips cleanly |
+| **3: more sources and the LLM** | Joplin, Notion export zip, Ollama folder-name polish (A/B gated), derived titles, **simplified copies at the Standard and Condensed levels** | each connector's snapshot test; name A/B result; simplify gates in §13 |
 | **4: retrieval** | FTS5 + hybrid search, MCP server | found-it rate on 50 owner queries |
-| **5: depth** | overnight local summaries with verification, highlighting, viewer, OneNote | per-feature gates in §14 |
+| **5: depth** | overnight local summaries with verification, highlighting, viewer, OneNote | per-feature gates in §15 |
 | **Later** | OCR, more languages, team use, paid-model option | demand |
 
 **Cut from the first version:** paid APIs, the Notion API, OneNote, OCR, multilingual support, teams, Docling as default, generated summaries, the agent benchmark (it needed design partners), the desktop app, an Obsidian plugin, hardlinks and symlinks.
 
-## 17. Risks
+## 18. Risks
 
 | Risk | Mitigation |
 |---|---|
@@ -364,17 +425,19 @@ These carry over from v0.1 of this design:
 | Reading an app's live database corrupts it | snapshot copies only, `mode=ro`, schema guard that fails closed |
 | Cloud placeholders trigger mass downloads | detected and skipped; counts shown |
 | The 4 GB GPU is slower than estimated | the organizer needs no LLM; benchmark before promising times; LLM tasks are resumable |
+| An LLM rewrite drops or changes a fact | checks that nothing is lost or invented, fallback to the Light version, a cut log for every note, originals untouched |
 | Scope creep across connectors | only two connectors are needed to prove the organizer; the rest are staged |
 
-## 18. Open decisions for the owner
+## 19. Open decisions for the owner
 
 1. **Labelling time:** stage 1 needs about 1–2 hours from you: ~300 "same folder?" pairs and a 30-folder intruder test *(guess)*. Without it, the owner gates can't be measured.
 2. **Library location:** default `%USERPROFILE%\corpus-library`, outside OneDrive. Your Desktop (where this repo lives) is OneDrive-synced.
 3. **Joplin access:** grant a Data API token (the app must be running), or use only the snapshot fallback?
 4. **Ollama:** install it and check the NVIDIA driver version (≥551.61) before stage 3.
-5. **Preset names:** Conservative / Balanced / Liberal for granularity and Keep / Blend / Rebuild for departure. Rename them if other words fit better.
+5. **Default simplify level:** Light (no LLM) by default, with Standard or Condensed switched on per folder. Confirm.
+6. **Preset names:** Conservative / Balanced / Liberal for granularity and Keep / Blend / Rebuild for departure. Rename them if other words fit better.
 
-## 19. Remaining dissent
+## 20. Remaining dissent
 
 | Topic | Decision | Dissent |
 |---|---|---|
