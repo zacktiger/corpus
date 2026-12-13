@@ -166,6 +166,31 @@ Learned:
   - Refinement helps the top level: on DBpedia it beats every k-means seed, and on 20NG it is within 0.002 of the k-means mean. It helps a little at finer DBpedia levels, but not enough to reach k-means, and slightly hurts 20NG's fine level. It also empties some folders (k drops from 169 to 150).
   - On DBpedia the tree is 0.015–0.033 AMI below k-means at every level, whatever the variant. None of these changes closes that.
 
+### E10: Faster embedding models            STATUS: DONE
+Date:        2026-12-14
+Question:    Can a faster embedder replace bge-small (512 tokens) without losing organizer quality?
+Hypothesis:  (stated before the run) cutting bge-small to 256 tokens is about 2× faster at little cost. MiniLM is faster but a bit worse. Static embeddings are far faster and clearly worse.
+Setup:       `experiments/e10_embedder_benchmark.py`, at commit f9d588b. A seeded 1,000-post 20NG sample (977 non-empty bodies). Uncached embedding of the bodies, timed after a 32-text warm-up, batch 16, CPU. Then `organize_presets` with 20NG-scaled levels and AMI of the Conservative plan. One run per model; AMI noise across samples was not measured.
+Dataset:     20NG, 1,000 posts, seed 0
+Metric:      bodies per second; AMI top~coarse and conservative~fine
+Result:
+
+  | Model | Bodies/s | Speed vs bge 512 | AMI top~coarse | AMI cons~fine |
+  |---|---|---|---|---|
+  | bge-small-en-v1.5, 512 tokens (current) | 5.4 | 1× | 0.491 (k=8) | 0.521 (k=23) |
+  | bge-small-en-v1.5, cut to 256 tokens | 12.2 | 2.3× | 0.474 (k=8) | 0.528 (k=23) |
+  | all-MiniLM-L6-v2 (256 tokens) | 28.3 | 5.2× | 0.424 (k=7) | 0.465 (k=22) |
+  | snowflake-arctic-embed-xs | 11.7 | 2.2× | 0.434 (k=8) | 0.467 (k=22) |
+  | potion-base-8M (static) | 4,041 | ~750× | 0.347 (k=8) | 0.370 (k=24) |
+
+Timings:     977 s wall in total, including about 3 minutes downloading three models. Peak 2.73 GB. 5.4 bodies/s for bge-512 matches the full 20NG run (4–7/s).
+Learned:
+  - The hypothesis held. Cutting bge-small to 256 tokens more than doubles speed with no clear quality loss: −0.017 and +0.007 AMI, which is likely within the noise of one 1,000-post sample (unmeasured).
+  - MiniLM and arctic-xs are faster than bge-512 but lose about 0.05–0.07 AMI.
+  - The static model is near-instant but loses about 0.15.
+  - 20NG posts are long. On short notes the gap between 512 and 256 tokens should shrink further (unmeasured).
+  - Next: repeat on 3 samples and on DBpedia before changing anything. The design (§8.2) names bge-small, so a switch is an owner decision.
+
 ---
 
 ## Structure checks
