@@ -318,7 +318,9 @@ The originals and the library (§7) are untouched. Like everything else, the sim
 |---|---|---|
 | **Light** | merges duplicates and version families into one note; removes boilerplate by rule; normalizes headings, lists and whitespace | none; instant |
 | **Standard** | Light, plus the local LLM rewrites each section into clear headings and bullets and drops filler, hedging and repetition. **Every fact is kept.** | yes |
-| **Condensed** | Standard, plus compression to the key points: decisions, claims, definitions, action items, open questions. Long passages become a short summary that links to the full text. | yes |
+| **Condensed** | Standard, with a tighter structure: related sections merge under fewer headings, a point repeated across sections is stated once, prose becomes terse bullets, parallel items become a table, and decisions, action items and open questions are gathered under their own headings. **Every fact is still kept.** It is not a summary: no passage is replaced by a shorter account of it. | yes |
+
+Simplify never summarizes. Both LLM levels restructure and tighten the wording while keeping all of a note's content. Only fluff, duplicates and repetition are removed, and every removal goes in the cut log.
 
 **Pipeline:**
 1. **Group duplicates.** Exact duplicates and version families (§8.2) become one simplified note, built from the newest copy and listing every source.
@@ -335,7 +337,7 @@ The originals and the library (§7) are untouched. Like everything else, the sim
    - The model sees one section at a time and returns JSON: `{heading, bullets: [{text, source_block_ids}]}`.
    - It runs on the local model through Ollama with thinking off and a validated output schema (§11).
 4. **Verification of every section:**
-   - **Nothing important lost.** Every number, date, URL, email address, proper noun, `- [ ]` task and wikilink in the source section must appear in the Standard output. In Condensed, anything dropped is listed in the cut log instead.
+   - **Nothing important lost.** Every number, date, URL, email address, proper noun, `- [ ]` task and wikilink in the source section must appear in the output, at both Standard and Condensed. Condensed may move a fact to another heading or merge two statements of it, but may not drop it.
    - **Nothing invented.** Every number, date and name in the output must string-match the source blocks it cites. A local entailment (NLI) check is added later (§15).
    - **On failure,** that section falls back to its Light version, marked `unverified-rewrite`. It is never silently kept.
 5. **Output.** Each note is Markdown with frontmatter: `sources` (every file in the family), `level`, `model`, `prompt_hash`, `compression` (words out ÷ words in) and `verified`. It also gets a sidecar `Note.cuts.md` listing every removed line and paragraph, so the user can audit what disappeared.
@@ -354,9 +356,10 @@ So Standard and Condensed are opt-in per folder, run overnight, can be resumed, 
 
 | Check | Gate |
 |---|---|
-| Facts kept (numbers, dates, names, URLs, tasks) in Standard, measured automatically on every run | ≥ 99% |
+| Facts kept (numbers, dates, names, URLs, tasks) in Standard and Condensed, measured automatically on every run | ≥ 99% |
 | Sentences not supported by the source, in a 50-note audit by the owner | ≤ 2% |
-| Compression | Standard keeps 50–80% of the words, Condensed 15–40% |
+| Compression (a sanity range, not a target: words fall only because fluff and repetition go) | Standard keeps 50–80% of the words, Condensed 35–65% |
+| Content kept in Condensed: points in the source section with no counterpart in the output, in a 50-note audit by the owner | ≤ 1% |
 | Owner prefers the simplified note in 30 blind pairs | ≥ 70% |
 | Duplicate families: precision on a sampled audit | ≥ 0.95 |
 
