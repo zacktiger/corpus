@@ -1,0 +1,251 @@
+{
+ "dataset": "DBpedia Classes",
+ "n_docs": 5000,
+ "embedder": "bge-small-en-v1.5",
+ "passed": false,
+ "gates": [
+  {
+   "name": "Speed: all three presets, per 10k documents (cached vectors)",
+   "passed": true,
+   "value": "7.8 s",
+   "threshold": "< 120 s"
+  },
+  {
+   "name": "Nesting: finer folders sit inside one coarser folder",
+   "passed": true,
+   "value": "0 violations",
+   "threshold": "0"
+  },
+  {
+   "name": "Monotonic: folder count C < B < L",
+   "passed": true,
+   "value": "75 < 169 < 300",
+   "threshold": "strict"
+  },
+  {
+   "name": "Folder names: <= 40 chars, legal, unique among siblings",
+   "passed": true,
+   "value": "0 bad",
+   "threshold": "0"
+  },
+  {
+   "name": "_Unsorted share",
+   "passed": true,
+   "value": "0.0%",
+   "threshold": "<= 10%"
+  },
+  {
+   "name": "Deterministic: shuffled input gives byte-identical plans",
+   "passed": true,
+   "value": "True",
+   "threshold": "True"
+  },
+  {
+   "name": "Seed stability (ARI, balanced)",
+   "passed": false,
+   "value": "0.372",
+   "threshold": ">= 0.9"
+  },
+  {
+   "name": "Churn: +10% new files (incremental) moves existing files",
+   "passed": true,
+   "value": "0.0%",
+   "threshold": "<= 5%"
+  },
+  {
+   "name": "Quality top vs gold 'l1': AMI vs k-means (k=9)",
+   "passed": false,
+   "value": "0.331 vs 0.358",
+   "threshold": ">= k-means"
+  },
+  {
+   "name": "Quality conservative vs gold 'l2': AMI vs k-means (k=75)",
+   "passed": false,
+   "value": "0.542 vs 0.577",
+   "threshold": ">= k-means"
+  },
+  {
+   "name": "Quality balanced vs gold 'l3': AMI vs k-means (k=169)",
+   "passed": false,
+   "value": "0.534 vs 0.560",
+   "threshold": ">= k-means"
+  },
+  {
+   "name": "Junk-title robustness (blend): pair-F1 lost with 30% junk titles",
+   "passed": true,
+   "value": "-4.0 pts",
+   "threshold": "<= 3 pts"
+  },
+  {
+   "name": "Title blend >= concat baseline (pair-F1, 30% junk)",
+   "passed": false,
+   "value": "0.239 vs 0.280",
+   "threshold": ">= concat (0.5 pt tolerance)"
+  }
+ ],
+ "details": {
+  "leaf_sizes": {
+   "conservative": {
+    "leaves": 75,
+    "median": 41.0,
+    "max": 364
+   },
+   "balanced": {
+    "leaves": 169,
+    "median": 11.0,
+    "max": 331
+   },
+   "liberal": {
+    "leaves": 300,
+    "median": 7.0,
+    "max": 133
+   }
+  },
+  "replan_moved_share": 0.8575555555555555,
+  "quality": {
+   "top~l1": {
+    "ours": {
+     "ami": 0.3305510613123261,
+     "ari": 0.17290080085327394,
+     "pair_p": 0.5683571775389111,
+     "pair_r": 0.23474227074439363,
+     "pair_f1": 0.332256371821821,
+     "k_pred": 9,
+     "k_gold": 9
+    },
+    "kmeans": {
+     "ami": 0.3580175769210783,
+     "ari": 0.17496380387093638,
+     "pair_p": 0.6100276904649786,
+     "pair_r": 0.21292695906864365,
+     "pair_f1": 0.3156707144239032,
+     "k_pred": 9,
+     "k_gold": 9
+    }
+   },
+   "conservative~l2": {
+    "ours": {
+     "ami": 0.5419082583732437,
+     "ari": 0.2496601596990432,
+     "pair_p": 0.3286300453310618,
+     "pair_r": 0.23731951201054063,
+     "pair_f1": 0.2756087392534,
+     "k_pred": 75,
+     "k_gold": 70
+    },
+    "kmeans": {
+     "ami": 0.5774113643177978,
+     "ari": 0.21435110752924022,
+     "pair_p": 0.41814742894610746,
+     "pair_r": 0.1608727459012417,
+     "pair_f1": 0.23235295766279335,
+     "k_pred": 75,
+     "k_gold": 70
+    }
+   },
+   "balanced~l3": {
+    "ours": {
+     "ami": 0.5339106595323246,
+     "ari": 0.19070675169431697,
+     "pair_p": 0.1261107336728036,
+     "pair_r": 0.4699100182971151,
+     "pair_f1": 0.19885447602885023,
+     "k_pred": 169,
+     "k_gold": 219
+    },
+    "kmeans": {
+     "ami": 0.5597718749023507,
+     "ari": 0.34739230603474625,
+     "pair_p": 0.33404324848157035,
+     "pair_r": 0.3715066295711457,
+     "pair_f1": 0.3517803212350997,
+     "k_pred": 169,
+     "k_gold": 219
+    }
+   }
+  },
+  "title_modes": {
+   "blend": {
+    "clean": {
+     "ami": 0.5339106595323246,
+     "ari": 0.19070675169431697,
+     "pair_p": 0.1261107336728036,
+     "pair_r": 0.4699100182971151,
+     "pair_f1": 0.19885447602885023,
+     "k_pred": 169,
+     "k_gold": 219
+    },
+    "junk": {
+     "ami": 0.5661181629925687,
+     "ari": 0.2311198764408087,
+     "pair_p": 0.15672850817519052,
+     "pair_r": 0.49949870917612854,
+     "pair_f1": 0.2385932355582161,
+     "k_pred": 163,
+     "k_gold": 219
+    }
+   },
+   "concat": {
+    "clean": {
+     "ami": 0.6248256356085429,
+     "ari": 0.25765144446241184,
+     "pair_p": 0.1719635949092676,
+     "pair_r": 0.5769751693002257,
+     "pair_f1": 0.2649581755618584,
+     "k_pred": 159,
+     "k_gold": 219
+    },
+    "junk": {
+     "ami": 0.6420321151242452,
+     "ari": 0.2732700223966341,
+     "pair_p": 0.18519623936725862,
+     "pair_r": 0.5761518771331058,
+     "pair_f1": 0.28029533044595634,
+     "k_pred": 163,
+     "k_gold": 219
+    }
+   },
+   "gated_concat": {
+    "clean": {
+     "ami": 0.6335829371202767,
+     "ari": 0.26872621341271397,
+     "pair_p": 0.18213377743451117,
+     "pair_r": 0.567807875595686,
+     "pair_f1": 0.27580010477199907,
+     "k_pred": 172,
+     "k_gold": 219
+    },
+    "junk": {
+     "ami": 0.6260968885817321,
+     "ari": 0.25395246963258006,
+     "pair_p": 0.168762309848244,
+     "pair_r": 0.5788266553033626,
+     "pair_f1": 0.2613311001210914,
+     "k_pred": 156,
+     "k_gold": 219
+    }
+   },
+   "body": {
+    "clean": {
+     "ami": 0.6392020295026306,
+     "ari": 0.2762023580683038,
+     "pair_p": 0.18656903715684595,
+     "pair_r": 0.5876256320815088,
+     "pair_f1": 0.28321752329807626,
+     "k_pred": 177,
+     "k_gold": 219
+    },
+    "junk": {
+     "ami": 0.6392020295026306,
+     "ari": 0.2762023580683038,
+     "pair_p": 0.18656903715684595,
+     "pair_r": 0.5876256320815088,
+     "pair_f1": 0.28321752329807626,
+     "k_pred": 177,
+     "k_gold": 219
+    }
+   }
+  },
+  "peak_memory_gb": 2.74
+ }
+}

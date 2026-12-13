@@ -1,0 +1,17 @@
+### DBpedia Classes  (5000 documents, embedder `bge-small-en-v1.5`)
+
+| Gate | Result | Value | Threshold |
+|---|---|---|---|
+| Speed: all three presets, per 10k documents (cached vectors) | PASS | 7.8 s | < 120 s |
+| Nesting: finer folders sit inside one coarser folder | PASS | 0 violations | 0 |
+| Monotonic: folder count C < B < L | PASS | 75 < 169 < 300 | strict |
+| Folder names: <= 40 chars, legal, unique among siblings | PASS | 0 bad | 0 |
+| _Unsorted share | PASS | 0.0% | <= 10% |
+| Deterministic: shuffled input gives byte-identical plans | PASS | True | True |
+| Seed stability (ARI, balanced) | **FAIL** | 0.372 | >= 0.9 |
+| Churn: +10% new files (incremental) moves existing files | PASS | 0.0% | <= 5% |
+| Quality top vs gold 'l1': AMI vs k-means (k=9) | **FAIL** | 0.331 vs 0.358 | >= k-means |
+| Quality conservative vs gold 'l2': AMI vs k-means (k=75) | **FAIL** | 0.542 vs 0.577 | >= k-means |
+| Quality balanced vs gold 'l3': AMI vs k-means (k=169) | **FAIL** | 0.534 vs 0.560 | >= k-means |
+| Junk-title robustness (blend): pair-F1 lost with 30% junk titles | PASS | -4.0 pts | <= 3 pts |
+| Title blend >= concat baseline (pair-F1, 30% junk) | **FAIL** | 0.239 vs 0.280 | >= concat (0.5 pt tolerance) |

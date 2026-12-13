@@ -139,7 +139,7 @@ Learned:     –
 ### E8: Nesting on every dataset and every departure            STATUS: PLANNED
 Date:        –
 Question:    Is every Liberal folder inside one Balanced folder, and every Balanced folder inside one Conservative folder, everywhere?
-Hypothesis:  Yes, always: 0 violations. The levels are cut from one tree, each inside the previous level's pieces (how-it-works.md, step 7).
+Hypothesis:  0 violations for clustered notes, because the levels are cut from one tree, each inside the previous level's pieces (how-it-works.md, step 7). Already known to be false overall: the 2026-12-14 20NG gate run found 115 violations, all caused by title-only notes placed separately per preset. So this experiment should report clustered and title-only notes separately.
 Setup:       `nesting_violations(liberal, balanced)`, `nesting_violations(balanced, conservative)` and also `nesting_violations(liberal, conservative)`. Departure keep, blend and rebuild. With and without micro-clusters. The harness gate checks only the first two, at the default departure.
              Note: the check covers topic folders only. Journal and `_Unsorted` are excluded.
 Dataset:     synthetic, 20NG, DBpedia
