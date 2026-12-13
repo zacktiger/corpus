@@ -18,6 +18,50 @@ People write in many places and formats. After a few years that adds up to thous
 - **Simplified copies, if you want them.** `corpus simplify` writes a separate folder where duplicates are merged and each note is restructured into clear headings and bullets, with the fluff cut. *Light* uses rules only. *Standard* and *Condensed* use a local LLM and are checked so that no number, date, name or task is lost or invented. Every note comes with a log of what was cut.
 - **Local and free.** Organizing needs no LLM. An optional local model (via Ollama) polishes folder names and titles and does the Standard and Condensed rewrites.
 
+## Where things stand
+
+| Part | State |
+|---|---|
+| Design ([docs/product-design.md](docs/product-design.md)) | written: six-role review, three rounds |
+| Organizer core (`src/corpus/organize`) | built: embeddings, title/body blend, nested hierarchy, folder names, `_Unsorted`, incremental placement, pins |
+| Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups and DBpedia loaders, every stage-0 gate from design §9 |
+| Tests | 51 unit tests pass |
+| CI | unit tests pass; one synthetic quality gate fails on Linux (k-means baseline varies by platform, under review) |
+| Public-data gates (20 Newsgroups, DBpedia) | first full local run in progress |
+| Reading your real files, the library, previews, simplify | not started (stages 1–3) |
+
+Stage 0 is done when every public-data gate passes in CI. Nothing in stage 1 starts before that.
+
+## How the organizer works
+
+The organizer is a pure function: documents in, a folder plan out. It does no file I/O and needs no LLM.
+
+```
+notes ──► DocFeatures ──► vectors ──► one merge tree ──► three cuts ──► named folders ──► Plan
+         title, sections,  bge-small,   k-means micro-     Conservative   c-TF-IDF
+         folder, links,    384 dims,    clusters, then     Balanced       keywords
+         dates             title/body   Ward linkage       Liberal
+                           blend
+```
+
+1. **Features.** Each note becomes a `DocFeatures` record: title, sections, source folder, links and date. In stage 0 these come from test datasets. From stage 1 they come from your files.
+2. **Vectors.** Each section is embedded with `bge-small-en-v1.5`, which gives 384 numbers per text, on the CPU. A note's vector blends its title and body. The title counts more when it really describes the body, and not at all when it is junk such as `Untitled` or `scan_0034`.
+3. **One tree.** Notes are merged bottom-up into one tree. Above 4,000 notes they are first grouped into small k-means micro-clusters of about 4 notes, to keep memory down. Distances shrink a little for notes that share a source folder or link to each other, so your existing structure pulls on the result as much as the *departure* setting allows.
+4. **Three cuts.** Conservative, Balanced and Liberal are cuts of that same tree at different depths, so finer folders always sit inside coarser ones.
+5. **Names.** Each folder is named after the words that are most distinctive to it compared with its siblings (c-TF-IDF).
+6. **Stability.** Later runs place new notes into existing folders and leave everything else where it is. Notes that fit nowhere go to `_Unsorted`.
+
+## Stack
+
+Python 3.10+ · NumPy, SciPy, scikit-learn (clustering and metrics) · `fastembed` (bge-small as ONNX on CPU, with no PyTorch or GPU) · pytest and GitHub Actions. Planned: SQLite for the state store, Ollama for the optional local LLM, Apache ECharts for charts.
+
+```
+pip install -e ".[dev,embed]"
+corpus eval organize --dataset synthetic          # fast, no model download
+corpus eval organize --dataset 20ng               # downloads bge-small and 20 Newsgroups
+corpus organize items.jsonl --preset liberal -o plan.json
+```
+
 ## Sources (planned)
 
 `corpus init --discover` finds sources from known config paths, shows them, and ingests only the ones you confirm.
