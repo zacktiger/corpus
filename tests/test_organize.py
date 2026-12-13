@@ -185,3 +185,27 @@ def test_large_corpus_uses_micro_clusters_and_stays_nested():
     plans = organize_presets(big, replace(Prefs(), direct_limit=2000), embed=EMB)
     assert nesting_violations(plans["liberal"], plans["balanced"]) == 0
     assert nesting_violations(plans["balanced"], plans["conservative"]) == 0
+
+
+def test_title_only_notes_nest_across_presets(docs):
+    # Notes with an empty body but an informative title are placed after clustering. They must still
+    # nest: Liberal inside Balanced inside Conservative (20NG had 115 violations before this was fixed).
+    from corpus.organize.types import DocFeatures
+
+    # Titles that mix two topics from different areas, like vague real subject lines: the nearest
+    # coarse folder and the nearest fine folder can then disagree, which is what broke nesting.
+    topical = [d for d in docs if "fine" in d.labels and d.title[:1].islower()]
+    by_area: dict[str, list] = {}
+    for d in topical:
+        by_area.setdefault(d.labels["coarse"], []).append(d)
+    areas = sorted(by_area)
+    extra = []
+    for k in range(40):
+        a, b = by_area[areas[k % len(areas)]], by_area[areas[(k + 1) % len(areas)]]
+        title = a[k % len(a)].title + " " + b[(3 * k) % len(b)].title
+        extra.append(DocFeatures(id=f"t{k:03d}", title=title, sections=[], folder=""))
+    plans = organize_presets(docs + extra, Prefs(), embed=EMB)
+    homes = plans["liberal"].homes()
+    assert sum(not is_special(homes[d.id]) for d in extra) >= 30  # most are placed, not unsorted
+    assert nesting_violations(plans["liberal"], plans["balanced"]) == 0
+    assert nesting_violations(plans["balanced"], plans["conservative"]) == 0

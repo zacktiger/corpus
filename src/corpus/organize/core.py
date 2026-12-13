@@ -116,6 +116,33 @@ class _Context:
 
         self.levels = self._build_levels()
         self.names = self._name_levels()
+        self.title_only_piece = self._place_title_only()
+
+    # --- notes with an empty body ---------------------------------------------------------------
+    def _place_title_only(self) -> dict[int, int]:
+        """Place each title-only note once, at the nearest piece of the finest level.
+
+        Every preset then uses that piece's ancestor at its own depth, so title-only notes nest like
+        clustered ones. (Placing them separately per preset broke nesting: 115 violations on 20NG.)
+        """
+        if not self.title_only or not self.levels or not self.levels[-1]:
+            return {}
+        finest = self.levels[-1]
+        groups = {k: [int(i) for i in piece.docs] for k, (_, piece) in enumerate(finest)}
+        keys, cents, _ = _leaf_stats(self.vecs, groups)
+        out = {}
+        for i in sorted(self.title_only):
+            ok = _allowed_leaves(self.docs, keys, groups, self.docs[i], self.prefs.departure)
+            out[i] = keys[int(np.argmax(np.where(ok, cents @ self.vecs[i], -np.inf)))]
+        return out
+
+    def ancestor_piece(self, piece: int, depth: int) -> int:
+        """Index at level `depth` (1-based) of the ancestor of a piece at the finest level."""
+        li = len(self.levels) - 1
+        while li > depth - 1:
+            piece = self.levels[li][piece][0]
+            li -= 1
+        return piece
 
     # --- outliers ------------------------------------------------------------------------------
     def _find_outliers(self, idx: np.ndarray) -> set[int]:
@@ -300,10 +327,8 @@ def _plan_from_levels(ctx: _Context, granularity: str) -> Plan:
     leaf_ids, cents, floors = _leaf_stats(ctx.vecs, topic_groups)
     cent_of = {fid: cents[k] for k, fid in enumerate(leaf_ids)}
     for i in sorted(ctx.title_only):
-        if len(leaf_ids):
-            ok = _allowed_leaves(ctx.docs, leaf_ids, topic_groups, ctx.docs[i], p.departure)
-            sims = np.where(ok, cents @ ctx.vecs[i], -np.inf)
-            home[i] = leaf_ids[int(np.argmax(sims))]
+        if i in ctx.title_only_piece:  # placed once at the finest level; this preset uses its ancestor
+            home[i] = piece_folder[-1][ctx.ancestor_piece(ctx.title_only_piece[i], depth)]
         else:
             home[i] = UNSORTED_ID
             if not any(f.id == UNSORTED_ID for f in folders):
