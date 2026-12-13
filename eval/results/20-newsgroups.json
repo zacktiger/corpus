@@ -7,87 +7,99 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "10.2 s",
-   "threshold": "< 120 s"
+   "value": "8.8 s",
+   "threshold": "< 120 s",
+   "info": false
   },
   {
    "name": "Nesting: finer folders sit inside one coarser folder",
-   "passed": false,
-   "value": "115 violations",
-   "threshold": "0"
+   "passed": true,
+   "value": "0 violations",
+   "threshold": "0",
+   "info": false
   },
   {
    "name": "Monotonic: folder count C < B < L",
    "passed": true,
    "value": "23 < 68 < 205",
-   "threshold": "strict"
+   "threshold": "strict",
+   "info": false
   },
   {
    "name": "Folder names: <= 40 chars, legal, unique among siblings",
    "passed": true,
    "value": "0 bad",
-   "threshold": "0"
+   "threshold": "0",
+   "info": false
   },
   {
    "name": "_Unsorted share",
    "passed": true,
    "value": "2.0%",
-   "threshold": "<= 10%"
+   "threshold": "<= 10%",
+   "info": false
   },
   {
    "name": "Deterministic: shuffled input gives byte-identical plans",
    "passed": true,
    "value": "True",
-   "threshold": "True"
+   "threshold": "True",
+   "info": false
   },
   {
    "name": "Seed stability (ARI, balanced)",
    "passed": false,
-   "value": "0.395",
-   "threshold": ">= 0.9"
+   "value": "0.393",
+   "threshold": ">= 0.9",
+   "info": false
   },
   {
    "name": "Churn: +10% new files (incremental) moves existing files",
    "passed": true,
    "value": "0.0%",
-   "threshold": "<= 5%"
+   "threshold": "<= 5%",
+   "info": false
   },
   {
-   "name": "Quality top vs gold 'coarse': AMI vs k-means (k=8)",
+   "name": "Quality top vs gold 'coarse': AMI vs k-means mean of 10 seeds (k=8)",
    "passed": false,
-   "value": "0.495 vs 0.515",
-   "threshold": ">= k-means"
+   "value": "0.496 vs 0.508 (k-means range 0.482-0.515)",
+   "threshold": ">= k-means mean",
+   "info": false
   },
   {
-   "name": "Quality conservative vs gold 'fine': AMI vs k-means (k=23)",
+   "name": "Quality conservative vs gold 'fine': AMI vs k-means mean of 10 seeds (k=23)",
    "passed": true,
-   "value": "0.581 vs 0.581",
-   "threshold": ">= k-means"
+   "value": "0.584 vs 0.579 (k-means range 0.575-0.582)",
+   "threshold": ">= k-means mean",
+   "info": false
   },
   {
    "name": "Junk-title robustness (blend): pair-F1 lost with 30% junk titles",
    "passed": true,
    "value": "-1.0 pts",
-   "threshold": "<= 3 pts"
+   "threshold": "<= 3 pts",
+   "info": false
   },
   {
    "name": "Title blend >= concat baseline (pair-F1, 30% junk)",
    "passed": false,
-   "value": "0.359 vs 0.373",
-   "threshold": ">= concat (0.5 pt tolerance)"
+   "value": "0.359 vs 0.372",
+   "threshold": ">= concat (0.5 pt tolerance)",
+   "info": false
   }
  ],
  "details": {
   "leaf_sizes": {
    "conservative": {
     "leaves": 23,
-    "median": 798.0,
-    "max": 2058
+    "median": 800.0,
+    "max": 2076
    },
    "balanced": {
     "leaves": 68,
-    "median": 230.0,
-    "max": 808
+    "median": 224.0,
+    "max": 816
    },
    "liberal": {
     "leaves": 205,
@@ -95,106 +107,112 @@
     "max": 530
    }
   },
-  "replan_moved_share": 0.857387100577762,
+  "replan_moved_share": 0.8425303619856149,
   "quality": {
    "top~coarse": {
     "ours": {
-     "ami": 0.4949261744079587,
-     "ari": 0.3507483626589458,
-     "pair_p": 0.5325780637245929,
-     "pair_r": 0.40331018745621405,
-     "pair_f1": 0.4590166794910141,
+     "ami": 0.49640094048685923,
+     "ari": 0.3519147985575387,
+     "pair_p": 0.5337764025822445,
+     "pair_r": 0.40409478233347457,
+     "pair_f1": 0.4599699035120703,
      "k_pred": 8,
      "k_gold": 7
     },
     "kmeans": {
-     "ami": 0.5149706797054225,
-     "ari": 0.3926973682068153,
-     "pair_p": 0.5847948607495302,
-     "pair_r": 0.423792279877279,
-     "pair_f1": 0.4914430044062208,
-     "k_pred": 8,
-     "k_gold": 7
+     "ami": 0.5076695269988143,
+     "ari": 0.38355907020722374,
+     "pair_p": 0.5776414195095636,
+     "pair_r": 0.41556242045353253,
+     "pair_f1": 0.4833616405772376,
+     "k_pred": 8.0,
+     "k_gold": 7.0,
+     "ami_min": 0.4823281147426699,
+     "ami_max": 0.5152469439510187,
+     "seeds": 10
     }
    },
    "conservative~fine": {
     "ours": {
-     "ami": 0.581376013716217,
-     "ari": 0.4180934386049292,
-     "pair_p": 0.4349293865302101,
-     "pair_r": 0.4627294784409711,
-     "pair_f1": 0.4483989543048446,
+     "ami": 0.5835506834639193,
+     "ari": 0.41977693696578683,
+     "pair_p": 0.4356974623529368,
+     "pair_r": 0.4653862414422302,
+     "pair_f1": 0.4500527610394865,
      "k_pred": 23,
      "k_gold": 20
     },
     "kmeans": {
-     "ami": 0.5809726925363567,
-     "ari": 0.43726091608302636,
-     "pair_p": 0.49200766714740196,
-     "pair_r": 0.4391415822693071,
-     "pair_f1": 0.46407388627566576,
-     "k_pred": 23,
-     "k_gold": 20
+     "ami": 0.5792796249319457,
+     "ari": 0.4375644974786458,
+     "pair_p": 0.4872312694528743,
+     "pair_r": 0.44428978155310794,
+     "pair_f1": 0.4646728001530744,
+     "k_pred": 23.0,
+     "k_gold": 20.0,
+     "ami_min": 0.5745707758891011,
+     "ami_max": 0.5818796524606081,
+     "seeds": 10
     }
    }
   },
   "title_modes": {
    "blend": {
     "clean": {
-     "ami": 0.5124268611793039,
-     "ari": 0.2996948249930375,
-     "pair_p": 0.25095224451194587,
-     "pair_r": 0.5722926662097327,
-     "pair_f1": 0.34890742045926226,
+     "ami": 0.5129063140132022,
+     "ari": 0.29952365375377227,
+     "pair_p": 0.2507525272258022,
+     "pair_r": 0.5725805346127485,
+     "pair_f1": 0.3487677654382881,
      "k_pred": 10,
      "k_gold": 20
     },
     "junk": {
-     "ami": 0.5183842569078764,
-     "ari": 0.30939475439227276,
-     "pair_p": 0.25365058917866135,
-     "pair_r": 0.6126869634223848,
-     "pair_f1": 0.35877103280951594,
+     "ami": 0.5185535400535712,
+     "ari": 0.3092628012291607,
+     "pair_p": 0.253620216014166,
+     "pair_r": 0.6120758066746218,
+     "pair_f1": 0.3586358126579228,
      "k_pred": 9,
      "k_gold": 20
     }
    },
    "concat": {
     "clean": {
-     "ami": 0.5782019215465235,
-     "ari": 0.3497210374903122,
-     "pair_p": 0.27998675591443806,
-     "pair_r": 0.6770357769791113,
-     "pair_f1": 0.3961475186195589,
+     "ami": 0.580092894873245,
+     "ari": 0.3499370336775164,
+     "pair_p": 0.28005737737213104,
+     "pair_r": 0.677873009078701,
+     "pair_f1": 0.39636144713461374,
      "k_pred": 9,
      "k_gold": 20
     },
     "junk": {
-     "ami": 0.5576417222091159,
-     "ari": 0.3229527090307831,
-     "pair_p": 0.2563635535912599,
-     "pair_r": 0.6818357025347882,
-     "pair_f1": 0.37262409349795356,
+     "ami": 0.5621524482057598,
+     "ari": 0.32195407007777344,
+     "pair_p": 0.2552644656495352,
+     "pair_r": 0.6841395505385828,
+     "pair_f1": 0.37180278940381517,
      "k_pred": 9,
      "k_gold": 20
     }
    },
    "gated_concat": {
     "clean": {
-     "ami": 0.5789588176529116,
-     "ari": 0.3442520764002168,
-     "pair_p": 0.2743608510433571,
-     "pair_r": 0.682971808011036,
-     "pair_f1": 0.3914641889886296,
+     "ami": 0.5796221861996864,
+     "ari": 0.3431923297543284,
+     "pair_p": 0.2734863734850851,
+     "pair_r": 0.6826291527543827,
+     "pair_f1": 0.39051718395635415,
      "k_pred": 9,
      "k_gold": 20
     },
     "junk": {
-     "ami": 0.5528318015188333,
-     "ari": 0.33194960148428954,
-     "pair_p": 0.2628605741632184,
-     "pair_r": 0.690790432469851,
-     "pair_f1": 0.3808134599397514,
+     "ami": 0.5535192069040201,
+     "ari": 0.3316285045663475,
+     "pair_p": 0.262603249527393,
+     "pair_r": 0.6906822694647867,
+     "pair_f1": 0.38052693498199547,
      "k_pred": 8,
      "k_gold": 20
     }
@@ -220,6 +238,6 @@
     }
    }
   },
-  "peak_memory_gb": 2.93
+  "peak_memory_gb": 2.26
  }
 }

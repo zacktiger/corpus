@@ -312,14 +312,15 @@ The effect of all three is unmeasured. experiments.md E2 and E4 cover them.
 
 **Why the cuts nest, and where nesting breaks.** Level k+1 is computed only inside each level-k piece's own subtree. So for the clustered ("core") notes, a finer folder can't contain notes from two coarser folders. This is checked with `nesting_violations()` in tests and in every eval run.
 
-It does **not** hold for notes with an empty body and an informative title. Those are placed *after* the cut, separately in each preset, at the nearest leaf of that preset (step 9). A title-only note can therefore land in a Balanced folder whose Conservative parent isn't the Conservative folder it got.
+Notes with an empty body and an informative title are placed after the cut. Each is placed **once**, at the nearest piece of the finest level (level 4), and every preset uses that piece's ancestor at its own depth (`_Context._place_title_only`). So they nest too.
 
-Measured on 20NG (2026-12-14):
-- 514 posts are title-only.
-- The nesting gate failed with 115 violating folders (33 Balanced-in-Conservative, 82 Liberal-in-Balanced).
-- **All** 237 stray notes behind them were title-only posts.
+History: until commit `af6c41f` they were placed separately in each preset, which broke nesting.
+- On 20NG, 514 posts are title-only.
+- They caused 115 violating folders (33 Balanced-in-Conservative, 82 Liberal-in-Balanced).
+- **All** 237 stray notes behind those were title-only posts.
+- After the fix there are 0.
 
-The synthetic data has only one such note, which is why the tests and CI never caught this.
+The synthetic data has only one such note, so tests never caught it. `test_title_only_notes_nest_across_presets` now does.
 
 **In → out (example).** Core = 289, so the targets are `[80, 80, 25, 12]`.
 
@@ -505,7 +506,7 @@ Balanced splits each group into about 2.5 folders. That keeps precision high and
 | # | Gate | Threshold | What it protects | Note |
 |---|---|---|---|---|
 | 1 | Speed: all three presets per 10k notes | < 120 s | usable on a laptop | measured on cached vectors; **embedding time is not included** |
-| 2 | Nesting: Balanced in Conservative, Liberal in Balanced | 0 violations | presets zoom, never reshuffle | includes title-only notes, which the cuts don't cover (step 7) |
+| 2 | Nesting: Balanced in Conservative, Liberal in Balanced | 0 violations | presets zoom, never reshuffle | includes title-only notes (step 7) |
 | 3 | Monotonic folder counts C < B < L | strict | the presets really differ | |
 | 4 | Folder names: ≤ 40 chars, legal on Windows, unique among siblings | 0 bad | names can become real folders | |
 | 5 | `_Unsorted` share (Balanced) | ≤ 10% | nothing silently dumped | |
@@ -537,29 +538,30 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
    - **Decided 2026-12-14:** the baseline is now the mean of 10 k-means seeds, and synthetic quality is reported, not gated. The threshold is unchanged.
    - With the honest baseline, synthetic top~coarse sits just below the k-means mean (0.896 vs 0.901, range 0.894–0.909) and fine sits just above (0.940 vs 0.936). Quality is judged on 20NG and DBpedia, where it currently fails.
-2. **The public-data runs.** 20NG ran locally on 2026-12-13/14: 78 minutes wall time, peak memory 2.93 GB, **4 of 12 gates failed**. Full table in `eval/results/20-newsgroups.md`.
-   - **Nesting:** 115 violations, all from title-only notes (step 7).
-   - **Seed stability:** ARI 0.395 (gate ≥ 0.9). The micro-clusters change a lot with the seed, and the tree follows them.
-   - **Quality, top level vs the 7 prefixes:** AMI 0.495 vs k-means 0.515.
-   - **Title blend vs concat** (pair-F1, 30% junk titles): 0.359 vs 0.373. Blend is also below concat with clean titles (0.349 vs 0.396), and close to body-only (0.360). The design (§8.2) says the blend is replaced if a baseline beats it.
-   - **Passed:** speed (10.2 s per 10k notes), monotonic counts (23 < 68 < 205), names, `_Unsorted` 2.0%, determinism, churn (0%, but see 3), junk-title robustness (−1.0 points), and Conservative vs the 20 groups (AMI 0.581 vs k-means 0.581, a tie).
-   - Replan after adding 10% new notes changed the folder id of **86%** of existing notes (`replan_moved_share` 0.857; not gated).
+2. **The public-data runs.** Current results, from 2026-12-14 with the nesting fix and the 10-seed k-means baseline, are in `eval/results/`. Re-runs with cached embeddings take 163 s (20NG) and 61 s (DBpedia). The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
 
-   DBpedia (5,000 abstracts) ran on 2026-12-14: 28 minutes wall time, peak 2.74 GB, **6 of 13 gates failed**. Full table in `eval/results/dbpedia-classes.md`.
-   - **Seed stability:** ARI 0.372.
-   - **Quality below k-means at all three levels** (AMI): top 0.331 vs 0.358, Conservative 0.542 vs 0.577, Balanced 0.534 vs 0.560.
-   - **Title blend vs concat:** 0.239 vs 0.280. Here **body-only is best** (0.283 clean), and blend is worst (0.199 clean).
-   - The junk-title robustness gate **passed only because pair-F1 rose** when 30% of titles were made junk (0.199 → 0.239). The gate allows any gain, but the rise is itself a sign that titles hurt on this dataset. Its titles are the entity name taken from the first words of the abstract.
-   - **Passed:** nesting (0; DBpedia has no title-only notes), speed (7.8 s per 10k), monotonic counts (75 < 169 < 300), names, `_Unsorted` 0.0%, determinism, churn (0%).
-   - Replan moved share 0.858, the same as 20NG.
+   | Gate | 20NG | DBpedia |
+   |---|---|---|
+   | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
+   | Seed stability (ARI ≥ 0.9) | **FAIL** 0.393 | **FAIL** 0.372 |
+   | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.331 vs 0.346 (0.323–0.359) |
+   | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.542 vs 0.575 (0.561–0.584) |
+   | Quality, Balanced | – | **FAIL** 0.534 vs 0.550 (0.538–0.561) |
+   | Title blend ≥ concat (pair-F1, 30% junk) | **FAIL** 0.359 vs 0.372 | **FAIL** 0.239 vs 0.280 |
+   | Junk-title robustness (≤ 3 points lost) | PASS −1.0 | PASS −4.0 (scores *rose* with junk titles) |
+   | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
-   Neither dataset has run in CI: the `public_eval` job is manual.
+   - **Seed stability:** the micro-clusters change a lot with the seed, and the tree follows them.
+   - **Title blend:** on 20NG it is below concat even with clean titles (0.349 vs 0.396) and close to body-only (0.360). On DBpedia, body-only is best (0.283) and blend is worst. The design (§8.2) says the blend is replaced if a baseline beats it.
+   - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
+
+   Neither dataset runs in CI by default: the `public_eval` job is manual.
 3. **Churn can't fail as written.** The churn gate (8) uses incremental mode, which never moves old notes. Replan movement is ungated: 34% in the 300-note example and 86% on 20NG. Seed stability (gate 7) is only meaningful above 4,000 notes. Below that the seed is unused, and the gate always reads 1.0.
 4. **Blend re-homes few misfiled notes on real text.** 12 of 41 in the example, against ≥ 90% on synthetic. The synthetic folders and vocabulary may make it easy. Unmeasured on 20NG and DBpedia, which have no folders.
 5. **Ward on cosine distances, and units of different sizes treated as single points.** Not textbook Ward. The effect is unmeasured (experiments E2, E4).
 6. **Any note with a `date` goes to Journal** (step 3½). This must be decided before stage-1 extractors fill `date`.
 7. **New notes can grow a folder past 80**, because incremental mode never re-splits or renames.
-8. **Notes with an empty body and an informative title** are placed at the nearest folder with no similarity floor, and separately in each preset. That is the cause of the 20NG nesting failure (step 7).
+8. **Notes with an empty body and an informative title** are placed at the nearest folder with no similarity floor. Since `af6c41f` they nest (step 7). A duplicate whose original is title-only still goes to `_Unsorted`, because duplicates are resolved before title-only notes are placed.
 9. **Public-data levels are tuned to the known category counts** (step 7). The AMI comparison with k-means uses the same k, so it stays fair. But the folder counts aren't something the organizer found on its own.
 10. **Truncation.** Text past 512 tokens is never seen: 18 of 290 posts in the example. How real notes will be split into sections is not designed in code yet (stage 1).
 11. **The speed gate excludes embedding.** On this laptop, embedding the 18,262 unique 20NG post bodies took about 50 minutes (23:40 to about 00:30 on the first run).

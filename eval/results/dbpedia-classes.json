@@ -7,80 +7,93 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "7.8 s",
-   "threshold": "< 120 s"
+   "value": "6.7 s",
+   "threshold": "< 120 s",
+   "info": false
   },
   {
    "name": "Nesting: finer folders sit inside one coarser folder",
    "passed": true,
    "value": "0 violations",
-   "threshold": "0"
+   "threshold": "0",
+   "info": false
   },
   {
    "name": "Monotonic: folder count C < B < L",
    "passed": true,
    "value": "75 < 169 < 300",
-   "threshold": "strict"
+   "threshold": "strict",
+   "info": false
   },
   {
    "name": "Folder names: <= 40 chars, legal, unique among siblings",
    "passed": true,
    "value": "0 bad",
-   "threshold": "0"
+   "threshold": "0",
+   "info": false
   },
   {
    "name": "_Unsorted share",
    "passed": true,
    "value": "0.0%",
-   "threshold": "<= 10%"
+   "threshold": "<= 10%",
+   "info": false
   },
   {
    "name": "Deterministic: shuffled input gives byte-identical plans",
    "passed": true,
    "value": "True",
-   "threshold": "True"
+   "threshold": "True",
+   "info": false
   },
   {
    "name": "Seed stability (ARI, balanced)",
    "passed": false,
    "value": "0.372",
-   "threshold": ">= 0.9"
+   "threshold": ">= 0.9",
+   "info": false
   },
   {
    "name": "Churn: +10% new files (incremental) moves existing files",
    "passed": true,
    "value": "0.0%",
-   "threshold": "<= 5%"
+   "threshold": "<= 5%",
+   "info": false
   },
   {
-   "name": "Quality top vs gold 'l1': AMI vs k-means (k=9)",
+   "name": "Quality top vs gold 'l1': AMI vs k-means mean of 10 seeds (k=9)",
    "passed": false,
-   "value": "0.331 vs 0.358",
-   "threshold": ">= k-means"
+   "value": "0.331 vs 0.346 (k-means range 0.323-0.359)",
+   "threshold": ">= k-means mean",
+   "info": false
   },
   {
-   "name": "Quality conservative vs gold 'l2': AMI vs k-means (k=75)",
+   "name": "Quality conservative vs gold 'l2': AMI vs k-means mean of 10 seeds (k=75)",
    "passed": false,
-   "value": "0.542 vs 0.577",
-   "threshold": ">= k-means"
+   "value": "0.542 vs 0.575 (k-means range 0.561-0.584)",
+   "threshold": ">= k-means mean",
+   "info": false
   },
   {
-   "name": "Quality balanced vs gold 'l3': AMI vs k-means (k=169)",
+   "name": "Quality balanced vs gold 'l3': AMI vs k-means mean of 10 seeds (k=169)",
    "passed": false,
-   "value": "0.534 vs 0.560",
-   "threshold": ">= k-means"
+   "value": "0.534 vs 0.550 (k-means range 0.538-0.561)",
+   "threshold": ">= k-means mean",
+   "info": false
   },
   {
    "name": "Junk-title robustness (blend): pair-F1 lost with 30% junk titles",
    "passed": true,
    "value": "-4.0 pts",
-   "threshold": "<= 3 pts"
+   "threshold": "<= 3 pts",
+   "info": false
   },
   {
    "name": "Title blend >= concat baseline (pair-F1, 30% junk)",
    "passed": false,
    "value": "0.239 vs 0.280",
-   "threshold": ">= concat (0.5 pt tolerance)"
+   "threshold": ">= concat (0.5 pt tolerance)",
+   "info": false
   }
  ],
  "details": {
@@ -114,13 +127,16 @@
      "k_gold": 9
     },
     "kmeans": {
-     "ami": 0.3580175769210783,
-     "ari": 0.17496380387093638,
-     "pair_p": 0.6100276904649786,
-     "pair_r": 0.21292695906864365,
-     "pair_f1": 0.3156707144239032,
-     "k_pred": 9,
-     "k_gold": 9
+     "ami": 0.3455126281147238,
+     "ari": 0.15954851738991555,
+     "pair_p": 0.5836464107221337,
+     "pair_r": 0.20522207892600347,
+     "pair_f1": 0.3036623968246636,
+     "k_pred": 9.0,
+     "k_gold": 9.0,
+     "ami_min": 0.3228699194419573,
+     "ami_max": 0.3586291615415293,
+     "seeds": 10
     }
    },
    "conservative~l2": {
@@ -134,13 +150,16 @@
      "k_gold": 70
     },
     "kmeans": {
-     "ami": 0.5774113643177978,
-     "ari": 0.21435110752924022,
-     "pair_p": 0.41814742894610746,
-     "pair_r": 0.1608727459012417,
-     "pair_f1": 0.23235295766279335,
-     "k_pred": 75,
-     "k_gold": 70
+     "ami": 0.5747712739275714,
+     "ari": 0.20832255368919195,
+     "pair_p": 0.41652018394694856,
+     "pair_r": 0.15515534434614883,
+     "pair_f1": 0.2260474048164986,
+     "k_pred": 75.0,
+     "k_gold": 70.0,
+     "ami_min": 0.5613278120179842,
+     "ami_max": 0.5842790692029249,
+     "seeds": 10
     }
    },
    "balanced~l3": {
@@ -154,13 +173,16 @@
      "k_gold": 219
     },
     "kmeans": {
-     "ami": 0.5597718749023507,
-     "ari": 0.34739230603474625,
-     "pair_p": 0.33404324848157035,
-     "pair_r": 0.3715066295711457,
-     "pair_f1": 0.3517803212350997,
-     "k_pred": 169,
-     "k_gold": 219
+     "ami": 0.550155420140097,
+     "ari": 0.33539325068462045,
+     "pair_p": 0.3245167668372948,
+     "pair_r": 0.3567298293104745,
+     "pair_f1": 0.33983701279626927,
+     "k_pred": 169.0,
+     "k_gold": 219.0,
+     "ami_min": 0.5379791796123354,
+     "ami_max": 0.5605403953193051,
+     "seeds": 10
     }
    }
   },
@@ -246,6 +268,6 @@
     }
    }
   },
-  "peak_memory_gb": 2.74
+  "peak_memory_gb": 1.67
  }
 }
