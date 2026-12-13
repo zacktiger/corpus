@@ -23,10 +23,11 @@ The organizer is the core. It is built and tested first as a **standalone compon
 3. **Statistics and visuals:** pie charts, trees and similar.
 4. The organizer is built **separately, made testable, and tested before moving on**.
 5. **English only** for now.
-6. **Free local LLMs only.** Target hardware: NVIDIA RTX 2050 with 4 GB VRAM, 15.4 GB RAM, Ryzen 7 5800HS.
+6. **Free local LLMs by default.** Claude is allowed only as an opt-in, per-folder rewriter for simplified copies (decision 10). Target hardware: NVIDIA RTX 2050 with 4 GB VRAM, 15.4 GB RAM, Ryzen 7 5800HS.
 7. **The first version is for the owner's files only.** Evaluation uses the owner's corpus plus public and synthetic data.
 8. Highlighting important parts comes later. The phase-1 data model must support it.
 9. **An option to simplify:** cut duplicates, then have the LLM restructure each note and cut the fluff. The result is written to a separate folder (§13).
+10. **Claude as a second rewriter** (2026-12-13): opt-in per folder, next to the local model, with a Claude Code skill as the front end, both in session and as an API batch. Designed now, built only after the local Standard/Condensed gates are measured (§13.1).
 
 ## 3. Positioning
 
@@ -365,6 +366,30 @@ So Standard and Condensed are opt-in per folder, run overnight, can be resumed, 
 
 **Later option, folder digests:** one note per folder that consolidates its notes into a single structured overview, with every bullet linked to the note it came from. It is built only after the Condensed gates pass.
 
+### 13.1 Claude as a second rewriter (designed now, built after the local gates)
+
+**Owner decision (2026-12-13):** Claude may rewrite notes at the Standard and Condensed levels as a second option next to the free local model, switched on **per folder**. It is built only after the local Standard and Condensed gates above have been measured, so Claude is compared against a known baseline rather than adopted on faith. The local model stays the default. With no folder opted in, nothing leaves the machine.
+
+**Two ways to run it, both started from one Claude Code skill (`/simplify-notes`):**
+
+| Mode | How it works | Suits | Cost |
+|---|---|---|---|
+| **In session** | The skill reads a folder's sections from `corpus simplify --export-sections` and Claude Code itself rewrites them into the same JSON shape (`{heading, bullets: [{text, source_block_ids}]}`). It then hands the result back with `corpus simplify --import`. | small folders, while the owner is present | counts against the owner's Claude subscription; no API key |
+| **API batch** | The skill picks folders, shows `corpus simplify --estimate --engine claude`, and on confirmation starts `corpus simplify --engine claude`. That submits one Message Batches request per run. Results are collected when the batch ends, so the run can happen overnight and resume. | large folders, unattended | billed per token on the Anthropic API at batch rates (half the standard price); needs `ant auth login` or `ANTHROPIC_API_KEY` |
+
+**Same checks as the local model.** Claude output goes through step 4 of the pipeline unchanged: nothing lost, nothing invented, fallback to Light marked `unverified-rewrite`, and a cut log. The rewrite cache key gains the engine, `(source hashes, level, engine, model, prompt_hash)`, so switching a folder between engines never mixes results. Frontmatter records `engine: claude` and the model ID.
+
+**Model and request shape.** Default model `claude-opus-5-5`, configurable in `corpus.toml`. Output is constrained with structured outputs (`output_config.format`) against the same section schema, and is still validated. A response with `stop_reason: "refusal"` is treated as a failed section and falls back to Light. The Batches API doesn't accept server-side fallbacks.
+
+**Privacy rules (amending §16 for opted-in folders only):**
+- Opt-in is per folder, written to `corpus.toml`, and listed by `corpus status`. Locked folders (e.g. `Journal`) need a second, explicit confirmation.
+- `.corpusignore` and per-folder exclusions apply to Claude calls exactly as to local LLM calls.
+- `--estimate` shows the files, words, estimated tokens and estimated dollars before any request is sent.
+
+**Cost on the owner's corpus** *(guess, to be measured)*: a 500-word note is ~1.2k input tokens with the prompt, plus ~0.5–1k output tokens including thinking. On `claude-opus-5-5` at $4 / $20 per million tokens, with the batch discount, that is roughly **$7–12 per 1,000 notes**. Prices are from the Anthropic model table cached 2026-11-03.
+
+**Gate for making Claude available on a folder type:** in the same 30 blind pairs as the local model, the owner prefers Claude's version ≥ 70% of the time **and** Claude's facts-kept rate is ≥ the local model's. If Claude doesn't beat the local model, it stays an advanced option with no default.
+
 ## 14. Store, IDs and the annotation layer (unchanged foundations)
 
 These carry over from v0.1 of this design:
@@ -397,7 +422,7 @@ These carry over from v0.1 of this design:
 
 ## 16. Privacy and safety
 
-- Everything runs locally. Free local models only, with no paid or cloud LLM APIs.
+- Everything runs locally by default, with free local models. The one exception is folders the owner opts into Claude rewriting (§13.1). Their sections are sent to Anthropic, and `corpus status` lists every such folder.
 - Network use only for connectors the user configures (Joplin's localhost API; later Notion and OneNote).
 - Joplin's database is unencrypted even with E2EE, and personal vaults contain journals, health and money. The library inherits this sensitivity, so it stays outside synced folders by default.
 - `.corpusignore` and per-folder exclusions apply to ingestion, embeddings and LLM calls alike.
@@ -411,11 +436,12 @@ These carry over from v0.1 of this design:
 | **1: real files** | store, stable IDs, annotation table; discovery; Obsidian + Documents/OneDrive ingest (md, docx, txt, text PDF); title gates; `DocFeatures` from real files; `corpus label`; `preview.html` with treemaps, Sankey and histograms | owner gates and **keep rate ≥85%** on a preview |
 | **2: the organizer product** | materializer (generations, journal, `_conflicts`, undo), the standardized library, `corrections.yaml` pins, locks and renames, `--replan`, `report.html` stats, **simplified copies at the Light level** (duplicates merged, rule-based fluff removal) | source-safety test passes; a real apply plus undo on the owner's corpus round-trips cleanly |
 | **3: more sources and the LLM** | Joplin, Notion export zip, Ollama folder-name polish (A/B gated), derived titles, **simplified copies at the Standard and Condensed levels** | each connector's snapshot test; name A/B result; simplify gates in §13 |
+| **3b: Claude rewriting** | §13.1: `/simplify-notes` skill (in session and API batch), engine-aware cache, estimate, the same verification | the local §13 gates measured first; Claude beats the local model in 30 blind pairs (≥ 70%) with at least its facts-kept rate |
 | **4: retrieval** | FTS5 + hybrid search, MCP server | found-it rate on 50 owner queries |
 | **5: depth** | overnight local summaries with verification, highlighting, viewer, OneNote | per-feature gates in §15 |
-| **Later** | OCR, more languages, team use, paid-model option | demand |
+| **Later** | OCR, more languages, team use | demand |
 
-**Cut from the first version:** paid APIs, the Notion API, OneNote, OCR, multilingual support, teams, Docling as default, generated summaries, the agent benchmark (it needed design partners), the desktop app, an Obsidian plugin, hardlinks and symlinks.
+**Cut from the first version:** paid APIs other than the opt-in Claude rewriter (§13.1), the Notion API, OneNote, OCR, multilingual support, teams, Docling as default, generated summaries, the agent benchmark (it needed design partners), the desktop app, an Obsidian plugin, hardlinks and symlinks.
 
 ## 18. Risks
 
