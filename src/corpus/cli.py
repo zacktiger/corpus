@@ -66,7 +66,11 @@ def cmd_eval(args) -> int:
 def _run_eval(args, emb, ds, evaluate, save, Levels, peak_rss) -> int:
     if args.dataset == "synthetic":
         docs = ds.synthetic(seed=args.seed)
-        rep = evaluate("Synthetic", docs, emb, [("top", "coarse"), ("balanced", "fine")], seed=args.seed)
+        # Quality vs k-means is gated on 20NG and DBpedia only (design §9). The synthetic set tests the
+        # plumbing (nesting, determinism, daily notes, junk titles); it rewards methods that fail on real
+        # text (experiments.md E9), so its quality rows are reported, not gated.
+        rep = evaluate("Synthetic", docs, emb, [("top", "coarse"), ("balanced", "fine")], seed=args.seed,
+                       gate_quality=False)
     elif args.dataset == "20ng":
         docs = ds.newsgroups(limit=args.limit)
         n = len(docs)

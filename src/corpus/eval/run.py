@@ -38,6 +38,7 @@ class Gate:
     passed: bool
     value: str
     threshold: str
+    info: bool = False  # reported, not gated: it never fails the run
 
 
 @dataclass
@@ -48,18 +49,22 @@ class Report:
     gates: list[Gate] = field(default_factory=list)
     details: dict = field(default_factory=dict)
 
-    def add(self, name: str, passed: bool, value, threshold: str) -> None:
-        self.gates.append(Gate(name, bool(passed), str(value), threshold))
+    def add(self, name: str, passed: bool, value, threshold: str, info: bool = False) -> None:
+        self.gates.append(Gate(name, bool(passed), str(value), threshold, info))
 
     @property
     def passed(self) -> bool:
-        return all(g.passed for g in self.gates)
+        return all(g.passed for g in self.gates if not g.info)
 
     def markdown(self) -> str:
         lines = [f"### {self.dataset}  ({self.n_docs} documents, embedder `{self.embedder}`)", "",
                  "| Gate | Result | Value | Threshold |", "|---|---|---|---|"]
         for g in self.gates:
-            lines.append(f"| {g.name} | {'PASS' if g.passed else '**FAIL**'} | {g.value} | {g.threshold} |")
+            if g.info:  # reported only; does not fail the run
+                result = "info (meets)" if g.passed else "info (misses)"
+            else:
+                result = "PASS" if g.passed else "**FAIL**"
+            lines.append(f"| {g.name} | {result} | {g.value} | {g.threshold} |")
         return "\n".join(lines)
 
     def to_json(self) -> str:
@@ -68,14 +73,28 @@ class Report:
                            "details": self.details}, indent=1, default=float)
 
 
+KMEANS_SEEDS = 10
+
+
 def _kmeans_scores(docs, vecs, idx_of, assign: dict[str, str], gold_key: str, seed: int = 0) -> tuple[dict, dict]:
-    """Our scores and k-means scores at the same k, on the same documents and vectors."""
+    """Our scores and k-means scores at the same k, on the same documents and vectors.
+
+    k-means alone varies a lot with its seed (on the synthetic set, AMI 0.923-0.956 over 10 seeds;
+    experiments.md E9), so the baseline is the mean over KMEANS_SEEDS seeds, not a single draw.
+    The returned k-means dict holds the mean of every score plus the AMI range across seeds.
+    """
     ids = [d for d in assign if d in idx_of]
     gold = [docs[idx_of[d]].labels[gold_key] for d in ids]
     ours = scores([assign[d] for d in ids], gold)
     k = max(2, len(set(assign[d] for d in ids)))
-    km = KMeans(n_clusters=k, n_init=3, random_state=seed).fit_predict(vecs[[idx_of[d] for d in ids]])
-    return ours, scores(list(km), gold)
+    x = vecs[[idx_of[d] for d in ids]]
+    runs = [scores(list(KMeans(n_clusters=k, n_init=3, random_state=seed + s).fit_predict(x)), gold)
+            for s in range(KMEANS_SEEDS)]
+    km = {key: float(np.mean([r[key] for r in runs])) for key in runs[0]}
+    km["ami_min"] = min(r["ami"] for r in runs)
+    km["ami_max"] = max(r["ami"] for r in runs)
+    km["seeds"] = KMEANS_SEEDS
+    return ours, km
 
 
 def _section_placement(docs: list[DocFeatures], plan) -> tuple[float, int]:
@@ -113,6 +132,7 @@ def evaluate(
     prefs: Prefs | None = None,
     title_sample: int | None = 6000,
     seed: int = 0,
+    gate_quality: bool = True,
 ) -> Report:
     """`matched` pairs a plan level with a gold label key, e.g. [("top", "coarse"), ("conservative", "fine")].
     "top" means level-1 folders; a preset name means that preset's leaf folders."""
@@ -227,8 +247,11 @@ def evaluate(
         assign = {d: f for d, f in assign.items() if key in sorted_docs[idx_of[d]].labels}
         ours, km = _kmeans_scores(sorted_docs, vecs, idx_of, assign, key, seed)
         quality[f"{level}~{key}"] = {"ours": ours, "kmeans": km}
-        rep.add(f"Quality {level} vs gold '{key}': AMI vs k-means (k={ours['k_pred']})",
-                ours["ami"] >= km["ami"], f"{ours['ami']:.3f} vs {km['ami']:.3f}", ">= k-means")
+        rep.add(f"Quality {level} vs gold '{key}': AMI vs k-means mean of {km['seeds']} seeds (k={ours['k_pred']})",
+                ours["ami"] >= km["ami"],
+                f"{ours['ami']:.3f} vs {km['ami']:.3f} (k-means range {km['ami_min']:.3f}-{km['ami_max']:.3f})",
+                ">= k-means mean" if gate_quality else ">= k-means mean (reported only: design section 9 gates quality on 20NG and DBpedia)",
+                info=not gate_quality)
     rep.details["quality"] = quality
 
     # Section placement for multi-topic daily notes (only datasets that have them).

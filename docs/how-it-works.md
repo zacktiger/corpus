@@ -513,7 +513,7 @@ Balanced splits each group into about 2.5 folders. That keeps precision high and
 | 7 | Seed stability: ARI between seed 0 and seed 1 (Balanced) | ≥ 0.9 | results don't hang on luck | **the seed is only used above 4,000 notes**, so on synthetic it is always 1.0 |
 | 8 | Churn: add 10% new notes (incremental); share of old notes that move | ≤ 5% | stable library | **incremental mode never moves old notes, so this is always 0%**. The replan share is recorded (`replan_moved_share`) but not gated. |
 | 9 | Blend re-homes misfiled notes / keeps correctly filed ones | ≥ 90% / ≥ 95% | departure works | only on data with source folders (synthetic) |
-| 10 | Quality at each matched level: our AMI ≥ k-means AMI at the same k, same vectors | ≥ | the tree beats the obvious baseline | k-means: 1 seed, `n_init=3` |
+| 10 | Quality at each matched level: our AMI ≥ the mean k-means AMI at the same k, same vectors | ≥ | the tree beats the obvious baseline | k-means: mean of 10 seeds, `n_init=3` each, range reported. Gated on 20NG and DBpedia; on synthetic it's reported as "info" only (design §9; E9). |
 | 11 | Daily-note sections linked to the right folder | ≥ 80% | multi-topic notes are findable | synthetic only |
 | 12 | Junk titles: pair-F1 lost with 30% junk titles (blend) | ≤ 3 points | junk titles don't break placement | on a sample of ≤ 6,000 notes |
 | 13 | Title blend ≥ concat baseline (pair-F1, 30% junk) | within 0.5 points | the blend earns its complexity | |
@@ -535,7 +535,8 @@ The thresholds are the design's guesses, fixed before the first run (§9).
 1. **The failing CI gate.** Gate 10 on synthetic data at the fine level: our AMI 0.940 vs k-means 0.958. On 2026-12-14 the current code gave the **same numbers on Windows**, so the failure doesn't depend on the platform. An earlier local pass (0.938 vs 0.936) could not be reproduced.
    - The baseline is a single k-means draw (`n_init=3`, seed 0), and k-means alone spans 0.923–0.956 over 10 seeds (experiments.md E9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
-   - The options are under review, and the threshold stays.
+   - **Decided 2026-12-14:** the baseline is now the mean of 10 k-means seeds, and synthetic quality is reported, not gated. The threshold is unchanged.
+   - With the honest baseline, synthetic top~coarse sits just below the k-means mean (0.896 vs 0.901, range 0.894–0.909) and fine sits just above (0.940 vs 0.936). Quality is judged on 20NG and DBpedia, where it currently fails.
 2. **The public-data runs.** 20NG ran locally on 2026-12-13/14: 78 minutes wall time, peak memory 2.93 GB, **4 of 12 gates failed**. Full table in `eval/results/20-newsgroups.md`.
    - **Nesting:** 115 violations, all from title-only notes (step 7).
    - **Seed stability:** ARI 0.395 (gate ≥ 0.9). The micro-clusters change a lot with the seed, and the tree follows them.
