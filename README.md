@@ -10,13 +10,51 @@ People write in many places and formats. After a few years that adds up to thous
 
 `corpus` reads all of it and builds one consistent library:
 
-- **Organized your way.** Two settings: *granularity* (Conservative, Balanced, Liberal) and *departure* (Keep your folders, Blend, or Rebuild from content). Liberal folders always nest inside Balanced ones, and Balanced inside Conservative.
+- **Organized your way.** Two settings: *granularity* (Conservative, Balanced, Liberal) and *departure* (Keep your folders, Blend, or Rebuild from content). Both change only where notes go, never what they say. Liberal folders always nest inside Balanced ones, and Balanced inside Conservative. [See them on an example.](#the-settings-on-an-example)
 - **Previewed before anything is written.** The three options are shown side by side, with treemaps, a before/after flow chart and folder statistics. Applying a plan can be undone.
 - **One standard format.** Every document becomes a Markdown file with consistent frontmatter and naming, linked back to its original.
 - **Titles that mean something.** Placement uses the title when it is informative and the body when it isn't (`Untitled`, `Document1`, `scan_0034`), and replaces junk titles with ones derived from the text.
 - **Stable.** New files join existing folders. Your pins, locks and renames survive every run, and reorganizing only happens when you ask.
 - **Simplified copies, if you want them.** `corpus simplify` writes a separate folder where duplicates are merged and each note is restructured into clear headings and bullets, with the fluff cut. *Light* uses rules only. *Standard* and *Condensed* use a local LLM and are checked so that no number, date, name or task is lost or invented. Every note comes with a log of what was cut.
 - **Local and free.** Organizing needs no LLM. An optional local model (via Ollama) polishes folder names and titles and does the Standard and Condensed rewrites.
+
+## The settings on an example
+
+Say your vault looks like this today: 350 notes in two folders, plus a few strays.
+
+```
+Work/       200 notes: vendor pricing, contract renewals, hiring, 1:1s, a few recipes saved by mistake
+Personal/   150 notes: journal entries, travel plans, recipes, workout logs
+```
+
+**Granularity decides how many folders you get.** Here it is with departure set to Rebuild, so content alone decides:
+
+```
+Conservative (few, broad)     Balanced (default)             Liberal (many, fine)
+Vendors/            70        Vendors/                       Vendors/
+Team/               90          Pricing/          40           Pricing/
+Travel/             40          Renewals/         30             Quotes/         22
+Cooking/            35        Team/                              Negotiation/    18
+Health/             30          Hiring/           50           Renewals/         30
+Journal/2026/       85          One-on-ones/      40         Team/
+                              Travel/             40           Hiring/
+                              Cooking/            35             Interviews/     28
+                              Health/             30             Job Posts/      22
+                              Journal/2026/       85           One-on-ones/      40
+                                                             ...
+```
+
+Each column is a zoom level of the same tree. Liberal's `Quotes/` sits inside Balanced's `Pricing/`, which sits inside Conservative's `Vendors/`. Switching presets zooms in or out and never reshuffles notes between unrelated folders.
+
+**Departure decides how much your current folders count.** Here it is at Balanced:
+
+| Departure | What happens to `Work/` and `Personal/` | The recipe saved in `Work/` |
+|---|---|---|
+| **Keep** | stay as the two top folders; sorting happens only inside them (`Work/Vendors/Pricing/`…) | stays under `Work/` |
+| **Blend** (default) | folders that hang together are kept; notes that clearly belong elsewhere move | moves to `Cooking/` |
+| **Rebuild** | ignored; the tree above comes from content alone | moves to `Cooking/` |
+
+Neither setting edits, merges or deletes a note, and your originals are never touched. Rewriting is a separate, opt-in feature, `corpus simplify`, described below.
 
 ## Where things stand
 
