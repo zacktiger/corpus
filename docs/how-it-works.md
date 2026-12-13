@@ -532,9 +532,8 @@ The thresholds are the design's guesses, fixed before the first run (§9).
 
 ## Unproven / open questions
 
-1. **The failing CI gate.** Gate 10 on synthetic data at the fine level: our AMI 0.940 vs k-means 0.958 on Linux. On Windows it passed, 0.938 vs 0.936.
-   - Our own score moved by 0.002 between platforms, while k-means moved by 0.022.
-   - k-means runs once (`n_init=3`, seed 0), so the baseline is a single draw.
+1. **The failing CI gate.** Gate 10 on synthetic data at the fine level: our AMI 0.940 vs k-means 0.958. On 2026-12-14 the current code gave the **same numbers on Windows**, so the failure doesn't depend on the platform. An earlier local pass (0.938 vs 0.936) could not be reproduced.
+   - The baseline is a single k-means draw (`n_init=3`, seed 0), and k-means alone spans 0.923–0.956 over 10 seeds (experiments.md E9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
    - The options are under review, and the threshold stays.
 2. **The public-data runs.** 20NG ran locally on 2026-12-13/14: 78 minutes wall time, peak memory 2.93 GB, **4 of 12 gates failed**. Full table in `eval/results/20-newsgroups.md`.

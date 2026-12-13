@@ -132,6 +132,40 @@ Result:      –
 Timings:     –
 Learned:     –
 
+### E9: Why does the synthetic quality gate fail, and can the tree beat k-means?            STATUS: DONE
+Date:        2026-12-14
+Question:    CI fails "Quality balanced vs gold 'fine'" on synthetic data (0.940 vs k-means 0.958). Is the k-means baseline platform-dependent? Do simple changes to the tree close the gap?
+Hypothesis:  (the working assumption going in) k-means differs between Windows and Linux, and refining the tree's folders k-means-style closes most of the gap.
+Setup:       `experiments/e9_tree_vs_kmeans.py`, at commit 0cdc7fa. Core notes only, so the numbers differ slightly from the harness, which also scores title-only notes and duplicates. Matched levels as in the harness. k-means: k = our folder count, `n_init=3`, seeds 0–9.
+             Variants:
+             - ward (current)
+             - ward + refine: top-down, reassign each note to the nearest centroid among the children of its parent, 10 rounds per level; nesting preserved
+             - average linkage
+             - Ward on √(2·(1−cos)), the true Euclidean distance between unit vectors
+             Also: the full synthetic gate set with `linkage="average"`.
+Dataset:     synthetic (533, hashing embedder), DBpedia (5,000, bge-small), 20NG (18,846, bge-small)
+Metric:      AMI at each matched level, ours vs k-means at seed 0 and the 10-seed mean [min, max].
+Result:
+  Platform: the current code gives 0.940 vs 0.958 **on Windows too**, the same as every CI run (Python 3.11 and 3.13). The earlier local "0.938 vs 0.936" could not be reproduced; where it came from is unclear.
+
+  | Dataset, level | k | k-means seed 0 | k-means 10 seeds: mean [min, max] | ward (current) | ward + refine | average | Ward on Euclid |
+  |---|---|---|---|---|---|---|---|
+  | synthetic, top~coarse | 6 | 0.897 | 0.896 [0.896, 0.897] | 0.896 | 0.896 | 0.896 | 0.896 |
+  | synthetic, balanced~fine | 20 | 0.924 | 0.934 [0.923, 0.956] | 0.941 | 0.941 | 1.000 (k=12) | 0.908 (k=23) |
+  | DBpedia, top~l1 | 9 | 0.358 | 0.346 [0.323, 0.359] | 0.331 | **0.362** | 0.000 (k=3) | 0.340 |
+  | DBpedia, conservative~l2 | 75 | 0.577 | 0.575 [0.561, 0.584] | 0.542 | 0.550 (k=74) | 0.168 (k=46) | 0.531 (k=74) |
+  | DBpedia, balanced~l3 | 169 | 0.560 | 0.550 [0.538, 0.561] | 0.534 | 0.542 (k=150) | 0.427 (k=113) | 0.529 (k=164) |
+  | 20NG, top~coarse | 8 | 0.522 | 0.518 [0.515, 0.522] | 0.500 | 0.516 | 0.000 (k=1) | 0.500 |
+  | 20NG, conservative~fine | 23 | 0.588 | 0.586 [0.579, 0.593] | 0.586 | 0.577 | 0.002 (k=10) | 0.572 |
+
+  Full synthetic gates with average linkage: all 15 pass. Balanced~fine is 1.000 vs 0.967 at k=12. Balanced has 16 folders instead of 22 and Liberal 21 instead of 37, with a median Liberal folder of 33 notes against 9.
+Timings:     synthetic 6 s; DBpedia + 20NG 118 s (cached vectors).
+Learned:
+  - The hypothesis was wrong about platforms. The baseline is one k-means draw, and on synthetic data k-means alone spans 0.923–0.956 over 10 seeds. Our 0.941 is above the k-means mean but below its luckiest seeds. On real data k-means varies much less (about ±0.01).
+  - Average linkage is perfect on synthetic and **collapses on real text**: one or three giant folders (AMI ≈ 0). The synthetic set can reward methods that fail on real data.
+  - Refinement helps the top level: on DBpedia it beats every k-means seed, and on 20NG it is within 0.002 of the k-means mean. It helps a little at finer DBpedia levels, but not enough to reach k-means, and slightly hurts 20NG's fine level. It also empties some folders (k drops from 169 to 150).
+  - On DBpedia the tree is 0.015–0.033 AMI below k-means at every level, whatever the variant. None of these changes closes that.
+
 ---
 
 ## Structure checks
