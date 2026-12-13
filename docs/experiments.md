@@ -70,23 +70,49 @@ Result:      –
 Timings:     –
 Learned:     –
 
-### E4: Micro-cluster size            STATUS: PLANNED
-Date:        –
-Question:    How small must micro-clusters be before quality stops improving, and what do they cost in memory and time?
-Hypothesis:  Size 4 (current) and size 1 (no micro-clusters) give the same AMI within 0.01, and size 16 or more loses quality.
-Setup:       `Prefs.micro_size` = 2, 4, 8, 16, 32 with `direct_limit=4000`. Plus one run with `direct_limit` above the corpus size (no micro-clusters) where memory allows.
-             Note: the linkage treats each micro-cluster as one point, whatever its size, so Ward's size weighting sees units, not notes. Record this.
-Dataset:     20NG (18,846 notes; the only set far above 4,000) and DBpedia (5,000)
-Metric:      AMI at every matched level; seed-stability ARI, which only means something when micro-clusters are used; wall time; peak memory.
-Result:      –
-Timings:     –
-Learned:     –
+### E4: Micro-clusters and seed stability            STATUS: DONE
+Date:        2026-12-14
+Question:    Why does the seed-stability gate fail (ARI 0.393 on 20NG, 0.372 on DBpedia, gate ≥ 0.9)? Does changing the micro-clusters fix it, and what does it cost?
+Hypothesis:  (written before the run)
+             1. The instability comes from the micro-clusters, not the tree. Building directly on notes uses no seed, so it must read 1.000.
+             2. Mini-batch k-means is the noisy part. Full k-means or more starts raise ARI a lot; bigger micro-clusters raise it less and cost quality.
+Setup:       `experiments/e4_seed_stability.py` (main run, then the `followup` argument), at commit 6a94974.
+             - Main run: Balanced plan built with seeds 0, 1 and 2, giving mean and min ARI over the 3 pairs. AMI vs gold at one level (DBpedia balanced~l3, 20NG conservative~fine), mean over seeds. Harness levels; departure blend.
+             - Follow-up: (a) flat k-means at the same k, ARI across seeds 0–2. (b) Robustness: drop a random 10% of notes (3 draws), rebuild, and measure ARI on the notes both plans share. Done for the current method, for flat k-means, and on DBpedia also for the direct build.
+             The direct build on 20NG wasn't run: its 18k × 18k distance matrix alone needs ~2.6 GB, with 2.5–3.5 GB free.
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      ARI across seeds; ARI after dropping 10%; AMI; seconds per build
+Result:
 
----
+  Main run (ARI across seeds 0–2, Balanced leaves):
 
-## Baselines
+  | Variant | DBpedia ARI mean (min) | DBpedia AMI | DBpedia units, s/build | 20NG ARI mean (min) | 20NG AMI | 20NG units, s/build |
+  |---|---|---|---|---|---|---|
+  | micro 4, mini-batch, n_init 3 (current) | 0.384 (0.371) | 0.541 | 1,201, 4.6 s | 0.408 (0.393) | 0.571 | 4,332, 20.8 s |
+  | micro 2 | 0.234 (0.217) | 0.501 | 2,136, 7.3 s | 0.379 (0.372) | 0.568 | 8,483, 77.6 s |
+  | micro 8 | 0.422 (0.400) | 0.563 | 625, 3.0 s | 0.413 (0.403) | 0.571 | 2,228, 14.4 s |
+  | micro 16 | 0.367 (0.351) | 0.561 | 312, 2.5 s | 0.407 (0.394) | 0.571 | 1,122, 11.3 s |
+  | micro 32 | 0.374 (0.357) | 0.563 | 156, 2.0 s | 0.437 (0.422) | 0.577 | 561, 9.5 s |
+  | micro 4, mini-batch, n_init 10 | 0.319 (0.305) | 0.536 | 1,185, 9.9 s | 0.358 (0.354) | 0.558 | 4,309, 43.4 s |
+  | micro 4, full k-means | 0.435 (0.432) | 0.525 | 1,250, 4.4 s | 0.420 (0.398) | 0.565 | 4,489, 43.8 s |
+  | micro 16, full k-means | 0.307 (0.306) | 0.504 | 312, 2.5 s | 0.407 (0.403) | 0.573 | 1,122, 17.1 s |
+  | no micro-clusters (direct) | 1.000 (1.000) | 0.510 | 5,000, 2.9 s | not run (memory) | | |
 
-A *baseline* is a simple, standard method. If the organizer can't beat it, its extra machinery isn't earning its place.
+  Follow-up:
+
+  | | DBpedia (Balanced k = 169) | 20NG (Balanced k = 68) |
+  |---|---|---|
+  | flat k-means, ARI across seeds 0–2 | 0.377 (min 0.371) | 0.532 (min 0.512) |
+  | drop 10% of notes, ARI on the rest: current method | 0.374 | 0.388 |
+  | drop 10%: direct build (no micro-clusters) | 0.516 | not run |
+  | drop 10%: flat k-means, same seed | 0.382 | 0.538 |
+
+Timings:     main run 843 s wall, peak 3.92 GB; follow-up 157 s. The script prints its "wall" line before the follow-up section, so ignore that line in follow-up mode.
+Learned:
+  - **Hypothesis 1 held**, trivially: the direct build has no randomness. Hypothesis 2 was **wrong**. No micro-cluster setting (size 2 to 32, 3 or 10 starts, mini-batch or full k-means) gets above 0.44. More starts made it *worse*.
+  - **The ≥ 0.9 target is far above what flat k-means reaches on the same data**: 0.38 on DBpedia and 0.53 on 20NG at these folder counts. At 169 or 68 folders these datasets have no single stable split. The 0.9 was a guess (§9) and looks unreachable for any method with random starts. A deterministic method passes it without being robust.
+  - **What a user feels is robustness**: how much the plan changes when notes are added or removed. There, the current method equals k-means on DBpedia (0.374 vs 0.382) but is clearly worse on 20NG (0.388 vs 0.538). The direct build is the most robust on DBpedia (0.516) but scores lower AMI (0.510 vs 0.541).
+  - Side finding: micro-clusters of 8 or more notes are faster and score **higher** AMI than size 4. On DBpedia, 0.563 is above the k-means mean of 0.550 at balanced~l3. This is a lead for the quality gate, measured here on 3 seeds only.
 
 ### E5: Flat k-means at each preset level            STATUS: PLANNED
 Date:        –
