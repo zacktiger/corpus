@@ -20,12 +20,14 @@ People write in many places and formats. After a few years that adds up to thous
 
 ## The settings on an example
 
-Say your vault looks like this today: 350 notes in two folders, plus a few strays.
+Say your vault looks like this today: 350 notes in two folders, with 5 recipes saved in the wrong one.
 
 ```
-Work/       200 notes: vendor pricing, contract renewals, hiring, 1:1s, a few recipes saved by mistake
-Personal/   150 notes: journal entries, travel plans, recipes, workout logs
+Work/       165 notes: vendor pricing and renewals (70), hiring and 1:1s (90), and 5 recipes saved there by mistake
+Personal/   185 notes: journal entries (85), travel plans (40), recipes (30), workout logs (30)
 ```
+
+The 5 misfiled recipes join the 30 in `Personal/`, which is why `Cooking/` below has 35.
 
 **Granularity decides how many folders you get.** Here it is with departure set to Rebuild, so content alone decides:
 
@@ -48,11 +50,11 @@ Each column is a zoom level of the same tree. Liberal's `Quotes/` sits inside Ba
 
 **Departure decides how much your current folders count.** Here it is at Balanced:
 
-| Departure | What happens to `Work/` and `Personal/` | The recipe saved in `Work/` |
+| Departure | What happens to `Work/` and `Personal/` | The 5 recipes saved in `Work/` |
 |---|---|---|
-| **Keep** | stay as the two top folders; sorting happens only inside them (`Work/Vendors/Pricing/`…) | stays under `Work/` |
-| **Blend** (default) | folders that hang together are kept; notes that clearly belong elsewhere move | moves to `Cooking/` |
-| **Rebuild** | ignored; the tree above comes from content alone | moves to `Cooking/` |
+| **Keep** | stay as the two top folders; sorting happens only inside them (`Work/Vendors/Pricing/`…) | stay under `Work/` |
+| **Blend** (default) | folders that hang together are kept; notes that clearly belong elsewhere move | move to `Cooking/` |
+| **Rebuild** | ignored; the tree above comes from content alone | move to `Cooking/` |
 
 Neither setting edits, merges or deletes a note, and your originals are never touched. Rewriting is a separate, opt-in feature, `corpus simplify`, described below.
 
