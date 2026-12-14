@@ -232,3 +232,35 @@ Metric:      number of violating folders (must be 0).
 Result:      –
 Timings:     –
 Learned:     –
+
+### E11: Full gate suite at micro-cluster sizes 8, 16, 32            STATUS: DONE
+Date:        2026-12-15
+Question:    E4 found micro-clusters of 8+ notes scored higher AMI on DBpedia. Does a bigger size pass more stage-0 gates than today's 4?
+Hypothesis:  (written before the run) A size wins only if it passes more gates than size 4 and breaks none that pass today. Gains smaller than the k-means seed range are noise.
+Setup:       `experiments/e11_micro_size_gates.py`, the same `evaluate` call and levels as the CLI. Only `Prefs.micro_size` changes; seed 0, at commit 09c9762. Size 4 is the committed `eval/results`.
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      every gate. Note: the k-means baselines use k = the folder count we produce, so they move with the size too.
+Result:      Gated failures (seed ARI is info only):
+
+  | Gate | size 4 (now) | size 8 | size 16 | size 32 |
+  |---|---|---|---|---|
+  | DBpedia robustness (ours vs k-means) | PASS 0.374 vs 0.370 | PASS 0.412 vs 0.411 | FAIL 0.359 vs 0.373 | FAIL 0.382 vs 0.396 |
+  | DBpedia quality top | FAIL 0.331 vs 0.346 | FAIL 0.329 vs 0.346 | FAIL 0.342 vs 0.346 | PASS 0.370 vs 0.338 |
+  | DBpedia quality conservative | FAIL 0.542 vs 0.575 | FAIL 0.569 vs 0.573 | FAIL 0.554 vs 0.564 | FAIL 0.552 vs 0.579 |
+  | DBpedia quality balanced | FAIL 0.534 vs 0.550 | FAIL 0.570 vs 0.575 | PASS 0.568 vs 0.554 | PASS 0.572 vs 0.564 |
+  | DBpedia title blend vs concat | FAIL 0.239 vs 0.280 | FAIL 0.257 vs 0.294 | FAIL 0.310 vs 0.416 | FAIL 0.357 vs 0.403 |
+  | 20NG robustness | FAIL 0.388 vs 0.539 | FAIL 0.433 vs 0.579 | FAIL 0.429 vs 0.528 | FAIL 0.454 vs 0.583 |
+  | 20NG quality top | FAIL 0.496 vs 0.508 | PASS 0.536 vs 0.508 | FAIL 0.495 vs 0.508 | FAIL 0.505 vs 0.508 |
+  | 20NG quality conservative | PASS 0.584 vs 0.579 | FAIL 0.577 vs 0.583 | FAIL 0.580 vs 0.585 | PASS 0.586 vs 0.579 |
+  | 20NG title blend vs concat | FAIL 0.359 vs 0.372 | FAIL 0.354 vs 0.391 | FAIL 0.372 vs 0.396 | PASS 0.371 vs 0.370 |
+  | **Gated failures (of 14)** | **7** | **7** | **8** | **5** |
+  | Folder counts C < B < L, DBpedia | 75 < 169 < 300 | 69 < 128 < 307 | 40 < 172 < 239 | 66 < 147 < **148** |
+  | Seed ARI (info), DBpedia / 20NG | 0.372 / 0.393 | 0.430 / 0.403 | 0.364 / 0.394 | 0.357 / 0.433 |
+
+  Nesting 0, `_Unsorted` and names passed at every size.
+Timings:     529 s wall for the 6 runs, peak 2.06 GB. Per run: 20NG 158 / 128 / 113 s (size 4: 308 s), DBpedia 50 / 41 / 35 s (size 4: 80 s). Faster as units shrink, as expected; no anomalies.
+Learned:
+  - **The hypothesis held: no size is a clean win.** Pass/fail flips from size to size, mostly by less than the k-means seed range, so it is noise, not a trend. Example: 20NG quality top passes at 8, fails at 16.
+  - **Size 32 has the fewest failures (5), but it caps granularity.** 5,000 / 32 ≈ 156 micro-clusters, and the tree can't make more leaves than units. So DBpedia Liberal stops at 148 folders, next to Balanced's 147; at size 4 it is 300. It would pass by removing the Liberal preset's room to differ.
+  - **20NG robustness fails at every size** (0.43–0.45 vs k-means 0.53–0.58). Its cause is not the micro-cluster size. Unclear what it is; the tree and the cuts are the next suspects.
+  - Size 8 matches size 4's failure count, runs about 2× faster and raises robustness on both datasets (DBpedia 0.374 → 0.412, 20NG 0.388 → 0.433). That is one seed only.
