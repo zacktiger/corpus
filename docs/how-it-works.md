@@ -543,7 +543,7 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    | Gate | 20NG | DBpedia |
    |---|---|---|
    | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
-   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | **FAIL** 0.374 vs 0.382 in E4 (gate re-run pending) |
+   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | PASS 0.374 vs 0.370 (a 0.004 margin; E4 measured k-means at 0.382) |
    | Seed ARI (info only; target 0.9) | 0.393 | 0.372 |
    | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.331 vs 0.346 (0.323–0.359) |
    | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.542 vs 0.575 (0.561–0.584) |

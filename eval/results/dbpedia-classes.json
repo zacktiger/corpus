@@ -7,7 +7,7 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "6.7 s",
+   "value": "7.0 s",
    "threshold": "< 120 s",
    "info": false
   },
@@ -47,10 +47,17 @@
    "info": false
   },
   {
-   "name": "Seed stability (ARI, balanced)",
+   "name": "Seed stability (ARI, balanced, seeds 0 vs 1)",
    "passed": false,
    "value": "0.372",
-   "threshold": ">= 0.9",
+   "threshold": ">= 0.9 (reported only)",
+   "info": true
+  },
+  {
+   "name": "Robustness: drop 10% of documents, ARI on the rest (balanced, mean of 3 draws)",
+   "passed": true,
+   "value": "0.374 vs k-means 0.370",
+   "threshold": ">= flat k-means",
    "info": false
   },
   {
@@ -113,6 +120,18 @@
     "median": 7.0,
     "max": 133
    }
+  },
+  "robustness": {
+   "ours": [
+    0.3714454800222482,
+    0.3703380276629137,
+    0.3788097340499372
+   ],
+   "kmeans": [
+    0.37323776922930757,
+    0.38377669849899476,
+    0.3519273733893409
+   ]
   },
   "replan_moved_share": 0.8575555555555555,
   "quality": {
