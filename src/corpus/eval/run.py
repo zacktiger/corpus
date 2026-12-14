@@ -97,6 +97,41 @@ def _kmeans_scores(docs, vecs, idx_of, assign: dict[str, str], gold_key: str, se
     return ours, km
 
 
+ROBUSTNESS_DRAWS = 3
+
+
+def _robustness(docs, base: Prefs, embed, full_plan, seed: int = 0) -> tuple[list[float], list[float]]:
+    """ARI between the plan on all documents and the plan on a random 90%, on the documents they share.
+
+    Returns one value per draw for the organizer (balanced preset) and for flat k-means with the same k
+    and the same drops. This is the stability a user feels: how much the rest moves when notes come or go.
+    """
+    from sklearn.metrics import adjusted_rand_score
+
+    full = leaf_assignment(full_plan)
+    k = max(2, len(set(full.values())))
+    ordered = sorted(docs, key=lambda d: d.id)
+
+    def kmeans_labels(subset):
+        v, _, _ = doc_vectors(subset, embed, base.title_mode, base.title_weight)
+        keep = [i for i, d in enumerate(subset) if d.id in full]  # same documents the organizer clusters
+        lab = KMeans(n_clusters=min(k, len(keep)), n_init=3, random_state=seed).fit_predict(v[keep])
+        return {subset[i].id: int(c) for i, c in zip(keep, lab)}
+
+    km_full = kmeans_labels(ordered)
+    ours, km = [], []
+    for s in range(ROBUSTNESS_DRAWS):
+        kept = set(random.Random(seed + 100 + s).sample([d.id for d in docs], int(0.9 * len(docs))))
+        sub = [d for d in ordered if d.id in kept]
+        part = leaf_assignment(organize(sub, replace(base, granularity="balanced"), embed=embed))
+        common = sorted(set(full) & set(part))
+        ours.append(float(adjusted_rand_score([full[d] for d in common], [part[d] for d in common])))
+        km_sub = kmeans_labels(sub)
+        common = sorted(set(km_full) & set(km_sub))
+        km.append(float(adjusted_rand_score([km_full[d] for d in common], [km_sub[d] for d in common])))
+    return ours, km
+
+
 def _section_placement(docs: list[DocFeatures], plan) -> tuple[float, int]:
     """Share of labelled daily-note sections linked to a folder whose majority label matches."""
     homes = plan.homes()
@@ -198,7 +233,20 @@ def evaluate(
     from sklearn.metrics import adjusted_rand_score
 
     ari = adjusted_rand_score([a[d] for d in common], [b[d] for d in common]) if common else 1.0
-    rep.add("Seed stability (ARI, balanced)", ari >= 0.9, f"{ari:.3f}", ">= 0.9")
+    # Reported, not gated (owner decision 2026-12-14, experiments.md E4): flat k-means itself only
+    # reaches 0.38-0.53 across seeds on DBpedia/20NG, and a build with no randomness scores 1.0 without
+    # being robust. Robustness below is the gate.
+    rep.add("Seed stability (ARI, balanced, seeds 0 vs 1)", ari >= 0.9, f"{ari:.3f}", ">= 0.9 (reported only)",
+            info=True)
+
+    guard("evaluation")
+    # Robustness: drop 10% of documents, rebuild, and compare on the documents both plans share.
+    # Same drops for flat k-means at the same k; we must be at least as robust.
+    ours_r, km_r = _robustness(docs, base, embed, plans["balanced"], seed)
+    rep.details["robustness"] = {"ours": ours_r, "kmeans": km_r}
+    rep.add(f"Robustness: drop 10% of documents, ARI on the rest (balanced, mean of {len(ours_r)} draws)",
+            np.mean(ours_r) >= np.mean(km_r), f"{np.mean(ours_r):.3f} vs k-means {np.mean(km_r):.3f}",
+            ">= flat k-means")
 
     guard("evaluation")
     # Churn: add 10% new documents to an applied plan.

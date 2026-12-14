@@ -219,7 +219,8 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
 |---|---|
 | Nesting and monotonicity: folder count rises Conservative < Balanced < Liberal, and every finer folder sits inside one coarser folder | 100%, asserted in CI |
 | Determinism: same seed or shuffled input | byte-identical plan |
-| Seed stability | ARI ≥ 0.9 |
+| Robustness: drop 10% of notes, rebuild | ARI on the remaining notes ≥ flat k-means at the same k, same drops |
+| Seed stability (reported, not gated) | ARI between seeds 0 and 1; target 0.9 |
 | Churn: adding 10% new files | ≤ 5% of existing files move |
 | Departure = Keep at λ=1 | reproduces the user's folders exactly |
 | Matching the reference categories (AMI and pairwise F1) on 20NG and DBpedia, at the matched level | beats k-means at the same k and BERTopic defaults |

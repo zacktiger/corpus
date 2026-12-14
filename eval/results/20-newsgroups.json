@@ -7,7 +7,7 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "8.8 s",
+   "value": "10.0 s",
    "threshold": "< 120 s",
    "info": false
   },
@@ -47,10 +47,17 @@
    "info": false
   },
   {
-   "name": "Seed stability (ARI, balanced)",
+   "name": "Seed stability (ARI, balanced, seeds 0 vs 1)",
    "passed": false,
    "value": "0.393",
-   "threshold": ">= 0.9",
+   "threshold": ">= 0.9 (reported only)",
+   "info": true
+  },
+  {
+   "name": "Robustness: drop 10% of documents, ARI on the rest (balanced, mean of 3 draws)",
+   "passed": false,
+   "value": "0.388 vs k-means 0.539",
+   "threshold": ">= flat k-means",
    "info": false
   },
   {
@@ -106,6 +113,18 @@
     "median": 67.0,
     "max": 530
    }
+  },
+  "robustness": {
+   "ours": [
+    0.3657311467017006,
+    0.40203827317820223,
+    0.3974564620512482
+   ],
+   "kmeans": [
+    0.536584452941951,
+    0.5361575448679543,
+    0.544401986987587
+   ]
   },
   "replan_moved_share": 0.8425303619856149,
   "quality": {
@@ -238,6 +257,6 @@
     }
    }
   },
-  "peak_memory_gb": 2.26
+  "peak_memory_gb": 2.27
  }
 }

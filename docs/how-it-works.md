@@ -260,7 +260,7 @@ What departure did to the 41 misfiled posts, at the top level of the Balanced pl
 
 On 20NG the core is 17,957 notes after removing 514 title-only notes and 375 outliers, so k = round(17,957 / 4) ≈ 4,489 units. That's a calculation; the actual unit count wasn't printed.
 
-Because this step is the only use of the seed, it's also where seed stability is decided. On 20NG, changing the seed from 0 to 1 gave a Balanced plan with **ARI 0.395** against the first, far below the 0.9 gate.
+Because this step is the only use of the seed, it's also where seed stability is decided. On 20NG, changing the seed from 0 to 1 gave a Balanced plan with **ARI 0.395** against the first, far below the 0.9 target. E4 found no micro-cluster setting above 0.44, and flat k-means itself reaches only 0.53 on 20NG and 0.38 on DBpedia. So since 2026-12-14 seed ARI is reported, and the gate is robustness (gate 7).
 
 **Design vs code.** The design says "k-means into about 2√n micro-clusters" (≈ 275 for 18,846). The code uses n/4, which is about 17 times as many, and skips the step entirely below 4,000.
 
@@ -511,7 +511,7 @@ Balanced splits each group into about 2.5 folders. That keeps precision high and
 | 4 | Folder names: ≤ 40 chars, legal on Windows, unique among siblings | 0 bad | names can become real folders | |
 | 5 | `_Unsorted` share (Balanced) | ≤ 10% | nothing silently dumped | |
 | 6 | Shuffled input gives a byte-identical plan | true | reproducible results | |
-| 7 | Seed stability: ARI between seed 0 and seed 1 (Balanced) | ≥ 0.9 | results don't hang on luck | **the seed is only used above 4,000 notes**, so on synthetic it is always 1.0 |
+| 7 | Robustness: drop a random 10% of notes (3 draws), rebuild Balanced, ARI on the notes both plans share | ≥ flat k-means at the same k with the same drops | adding or removing notes shouldn't reshuffle the rest | replaced seed ARI ≥ 0.9 on 2026-12-14 (E4). Seed ARI is still reported as info. Below 4,000 notes the seed is unused, so seed ARI reads 1.0 |
 | 8 | Churn: add 10% new notes (incremental); share of old notes that move | ≤ 5% | stable library | **incremental mode never moves old notes, so this is always 0%**. The replan share is recorded (`replan_moved_share`) but not gated. |
 | 9 | Blend re-homes misfiled notes / keeps correctly filed ones | ≥ 90% / ≥ 95% | departure works | only on data with source folders (synthetic) |
 | 10 | Quality at each matched level: our AMI ≥ the mean k-means AMI at the same k, same vectors | ≥ | the tree beats the obvious baseline | k-means: mean of 10 seeds, `n_init=3` each, range reported. Gated on 20NG and DBpedia; on synthetic it's reported as "info" only (design §9; E9). |
@@ -543,7 +543,8 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    | Gate | 20NG | DBpedia |
    |---|---|---|
    | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
-   | Seed stability (ARI ≥ 0.9) | **FAIL** 0.393 | **FAIL** 0.372 |
+   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | **FAIL** 0.374 vs 0.382 in E4 (gate re-run pending) |
+   | Seed ARI (info only; target 0.9) | 0.393 | 0.372 |
    | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.331 vs 0.346 (0.323–0.359) |
    | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.542 vs 0.575 (0.561–0.584) |
    | Quality, Balanced | – | **FAIL** 0.534 vs 0.550 (0.538–0.561) |
@@ -551,12 +552,12 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    | Junk-title robustness (≤ 3 points lost) | PASS −1.0 | PASS −4.0 (scores *rose* with junk titles) |
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
-   - **Seed stability:** the micro-clusters change a lot with the seed, and the tree follows them.
+   - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia the two are close. Seed ARI is low for k-means too (E4), so it isn't gated.
    - **Title blend:** on 20NG it is below concat even with clean titles (0.349 vs 0.396) and close to body-only (0.360). On DBpedia, body-only is best (0.283) and blend is worst. The design (§8.2) says the blend is replaced if a baseline beats it.
    - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
 
    Neither dataset runs in CI by default: the `public_eval` job is manual.
-3. **Churn can't fail as written.** The churn gate (8) uses incremental mode, which never moves old notes. Replan movement is ungated: 34% in the 300-note example and 86% on 20NG. Seed stability (gate 7) is only meaningful above 4,000 notes. Below that the seed is unused, and the gate always reads 1.0.
+3. **Churn can't fail as written.** The churn gate (8) uses incremental mode, which never moves old notes. Replan movement is ungated: 34% in the 300-note example and 86% on 20NG. Seed ARI is only meaningful above 4,000 notes. Below that the seed is unused, and it always reads 1.0.
 4. **Blend re-homes few misfiled notes on real text.** 12 of 41 in the example, against ≥ 90% on synthetic. The synthetic folders and vocabulary may make it easy. Unmeasured on 20NG and DBpedia, which have no folders.
 5. **Ward on cosine distances, and units of different sizes treated as single points.** Not textbook Ward. The effect is unmeasured (experiments E2, E4).
 6. **Any note with a `date` goes to Journal** (step 3½). This must be decided before stage-1 extractors fill `date`.
