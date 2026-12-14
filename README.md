@@ -60,17 +60,21 @@ Neither setting edits, merges or deletes a note, and your originals are never to
 
 ## Where things stand
 
+*Updated 2026-12-15.* Short version: the organizer engine works and is measured; nothing a user touches exists yet.
+
 | Part | State |
 |---|---|
-| Design ([docs/product-design.md](docs/product-design.md)) | written: six-role review, three rounds |
-| Organizer core (`src/corpus/organize`) | built: embeddings, title/body blend, nested hierarchy, folder names, `_Unsorted`, incremental placement, pins |
-| Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups and DBpedia loaders, every stage-0 gate from design §9 |
-| Tests | 51 unit tests pass |
-| CI | unit tests pass; one synthetic quality gate fails on Linux (k-means baseline varies by platform, under review) |
-| Public-data gates (20 Newsgroups, DBpedia) | first full local run in progress |
+| Design ([docs/product-design.md](docs/product-design.md)) | written; §13.1 adds an opt-in Claude rewriter (designed only) |
+| Organizer core (`src/corpus/organize`) | built and run from the command line on prepared data; doesn't read your files or move anything |
+| Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups, DBpedia, every stage-0 gate from design §9 |
+| Tests and CI | 53 tests pass; CI green |
+| 20 Newsgroups (18,846 posts) | 9 of 12 gates pass. Fails: robustness (0.388 vs k-means 0.539), top-level quality (0.496 vs 0.508), title blend vs concat |
+| DBpedia (5,000 abstracts) | 9 of 13 gates pass. Fails: quality at all 3 levels (by 0.015–0.033 AMI), title blend vs concat |
 | Reading your real files, the library, previews, simplify | not started (stages 1–3) |
 
-Stage 0 is done when every public-data gate passes in CI. Nothing in stage 1 starts before that.
+The structure gates all pass: nesting, names, determinism, speed, `_Unsorted`, and no churn when notes are added. Grouping quality is about the same as plain k-means, not better. Experiments and their results: [docs/experiments.md](docs/experiments.md). How it works, step by step: [docs/how-it-works.md](docs/how-it-works.md).
+
+Stage 0 is done when every public-data gate passes. Nothing in stage 1 starts before that.
 
 ## How the organizer works
 
