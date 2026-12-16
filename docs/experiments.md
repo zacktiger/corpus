@@ -452,3 +452,19 @@ Learned:
   - **Hypothesis 2 held.** 20NG quality moved a little (top +0.011, Conservative −0.003), and robustness didn't change (0.402 vs 0.403).
   - Splitting the biggest part first still leaves a 280-note folder. A guess, not measured: inside that region the tree is a chain, a big group absorbing a few notes at a time, so any split of it peels off only a few notes, whatever the order. If so, the problem is in how the tree is built (Ward on cosine distances over micro-clusters counted as single points, open question 5), not in how it is cut. That fits E14, where a tree built on notes and cut globally scored 0.677.
   - DBpedia's titles gate passed here (0.316 vs 0.317). It sits within the 0.5-point tolerance, and the title gate compares two plans that both changed, so this is one draw, not evidence that the cut fixes titles.
+
+### E17: Is the tree a chain, and does weighting micro-clusters by size fix it?            STATUS: RUNNING
+Date:        2026-12-17
+Question:    E14–E16 left big mixed folders (DBpedia's largest Balanced folder: 302 notes, 23 classes) that no change to the cut could break up. Is the tree a chain in those places (each merge adds only a few notes to one big group)? Does building it with each micro-cluster weighted by its number of notes make it less chain-like and the gates better?
+Hypothesis:  (written before the run)
+             1. Chain check: in today's DBpedia tree, most of the first 15 splits on the path down from the largest Balanced folder's parent (323 notes) peel off under 5% of the notes. Across the tree, a large share of big nodes (at least 2× the Balanced target) are such peels; a guess is over 30%. The direct tree (one unit per note, E14) has fewer.
+             Possible cause (a guess): Ward counts a micro-cluster of 1 note the same as one of 8, so small outlying micro-clusters cost as much to join as big ones, join late, and end up near the top of the tree, where the cut undoes them first.
+             2. Weighted Ward means fewer peels, and the largest DBpedia Balanced folder shrinks well below 302. AMI moves toward the direct tree's nested-cut numbers (E14: 0.643 at Balanced), but not necessarily to its flat cut (0.677), since E14 found the nested cut loses too. Two versions: V1 weights today's distance (1 − cosine); V2 is exact Ward on the raw note-vector centroids. V2 at least as good as V1.
+             3. 20NG: quality changes little. Robustness is unclear: E13 put 0.357 of its loss in the tree rebuild, so a change in how the tree is built might move it either way.
+             A variant wins only if it passes more gates than today's code and breaks none that pass today.
+Setup:       `experiments/e17_tree_weighting.py`. Weighted Ward is a nearest-neighbour-chain implementation with Lance–Williams updates, whose starting distance between units of n_i and n_j notes is 2·n_i·n_j/(n_i+n_j)·e², with e the unit distance (the same convention as SciPy, where two single points start at e). A self-test checks it against SciPy at unit weights, and against SciPy on notes copied n_i times. It is swapped in for `core.build_tree` in this script only; the folder and link shrink and everything else are unchanged. Part 1 (chain check) at seed 0 needs no gates. Part 2 runs the same `evaluate` call and levels as the CLI per variant, seed 0, fixed-k gates.
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      share of big nodes that peel (smaller child under 5% of the node); every gate
+Result:      –
+Timings:     –
+Learned:     –
