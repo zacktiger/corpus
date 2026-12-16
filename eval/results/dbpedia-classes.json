@@ -7,7 +7,7 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "7.0 s",
+   "value": "7.8 s",
    "threshold": "< 120 s",
    "info": false
   },
@@ -21,7 +21,7 @@
   {
    "name": "Monotonic: folder count C < B < L",
    "passed": true,
-   "value": "75 < 169 < 300",
+   "value": "76 < 172 < 294",
    "threshold": "strict",
    "info": false
   },
@@ -35,7 +35,7 @@
   {
    "name": "_Unsorted share",
    "passed": true,
-   "value": "0.0%",
+   "value": "0.1%",
    "threshold": "<= 10%",
    "info": false
   },
@@ -49,14 +49,14 @@
   {
    "name": "Seed stability (ARI, balanced, seeds 0 vs 1)",
    "passed": false,
-   "value": "0.372",
+   "value": "0.444",
    "threshold": ">= 0.9 (reported only)",
    "info": true
   },
   {
    "name": "Robustness: drop 10% of documents, ARI on the rest (balanced, mean of 3 draws)",
-   "passed": true,
-   "value": "0.374 vs k-means 0.370",
+   "passed": false,
+   "value": "0.424 vs k-means 0.426",
    "threshold": ">= flat k-means",
    "info": false
   },
@@ -68,139 +68,146 @@
    "info": false
   },
   {
-   "name": "Quality top vs gold 'l1': AMI vs k-means mean of 10 seeds (k=9)",
+   "name": "Quality top vs gold 'l1': AMI vs k-means mean of 10 seeds (k=10)",
    "passed": false,
-   "value": "0.331 vs 0.346 (k-means range 0.323-0.359)",
+   "value": "0.343 vs 0.348 (k-means range 0.339-0.357)",
    "threshold": ">= k-means mean",
    "info": false
   },
   {
-   "name": "Quality conservative vs gold 'l2': AMI vs k-means mean of 10 seeds (k=75)",
+   "name": "Quality conservative vs gold 'l2': AMI vs k-means mean of 10 seeds (k=76)",
    "passed": false,
-   "value": "0.542 vs 0.575 (k-means range 0.561-0.584)",
+   "value": "0.600 vs 0.613 (k-means range 0.601-0.624)",
    "threshold": ">= k-means mean",
    "info": false
   },
   {
-   "name": "Quality balanced vs gold 'l3': AMI vs k-means mean of 10 seeds (k=169)",
+   "name": "Quality balanced vs gold 'l3': AMI vs k-means mean of 10 seeds (k=172)",
    "passed": false,
-   "value": "0.534 vs 0.550 (k-means range 0.538-0.561)",
+   "value": "0.634 vs 0.653 (k-means range 0.646-0.660)",
    "threshold": ">= k-means mean",
    "info": false
   },
   {
-   "name": "Junk-title robustness (blend): pair-F1 lost with 30% junk titles",
+   "name": "Junk-title robustness (gated_concat): pair-F1 lost with 30% junk titles",
    "passed": true,
-   "value": "-4.0 pts",
+   "value": "1.4 pts",
    "threshold": "<= 3 pts",
    "info": false
   },
   {
-   "name": "Title blend >= concat baseline (pair-F1, 30% junk)",
+   "name": "Titles help: gated_concat >= body-only (pair-F1, 30% junk)",
    "passed": false,
-   "value": "0.239 vs 0.280",
-   "threshold": ">= concat (0.5 pt tolerance)",
+   "value": "0.261 vs 0.283",
+   "threshold": ">= body-only (0.5 pt tolerance)",
    "info": false
+  },
+  {
+   "name": "Title modes, AMI clean / 30% junk",
+   "passed": true,
+   "value": "blend 0.534/0.566; concat 0.625/0.642; gated_concat 0.634/0.626; body 0.639/0.639",
+   "threshold": "reported only",
+   "info": true
   }
  ],
  "details": {
   "leaf_sizes": {
    "conservative": {
-    "leaves": 75,
-    "median": 41.0,
-    "max": 364
+    "leaves": 76,
+    "median": 45.5,
+    "max": 323
    },
    "balanced": {
-    "leaves": 169,
-    "median": 11.0,
-    "max": 331
+    "leaves": 172,
+    "median": 10.0,
+    "max": 302
    },
    "liberal": {
-    "leaves": 300,
-    "median": 7.0,
-    "max": 133
+    "leaves": 294,
+    "median": 8.0,
+    "max": 102
    }
   },
   "robustness": {
    "ours": [
-    0.3714454800222482,
-    0.3703380276629137,
-    0.3788097340499372
+    0.4136887432340976,
+    0.43244258776635414,
+    0.4256969840574302
    ],
    "kmeans": [
-    0.37323776922930757,
-    0.38377669849899476,
-    0.3519273733893409
+    0.42303186779849655,
+    0.44364356753832423,
+    0.4116315598933449
    ]
   },
-  "replan_moved_share": 0.8575555555555555,
+  "replan_moved_share": 0.8131111111111111,
   "quality": {
    "top~l1": {
     "ours": {
-     "ami": 0.3305510613123261,
-     "ari": 0.17290080085327394,
-     "pair_p": 0.5683571775389111,
-     "pair_r": 0.23474227074439363,
-     "pair_f1": 0.332256371821821,
-     "k_pred": 9,
+     "ami": 0.34287098681060046,
+     "ari": 0.13672234263230124,
+     "pair_p": 0.5472127629863441,
+     "pair_r": 0.19244509999511336,
+     "pair_f1": 0.2847489904779103,
+     "k_pred": 10,
      "k_gold": 9
     },
     "kmeans": {
-     "ami": 0.3455126281147238,
-     "ari": 0.15954851738991555,
-     "pair_p": 0.5836464107221337,
-     "pair_r": 0.20522207892600347,
-     "pair_f1": 0.3036623968246636,
-     "k_pred": 9.0,
+     "ami": 0.3476279338265315,
+     "ari": 0.1440405095246474,
+     "pair_p": 0.5702301267458336,
+     "pair_r": 0.19001728802837464,
+     "pair_f1": 0.2850260272140656,
+     "k_pred": 10.0,
      "k_gold": 9.0,
-     "ami_min": 0.3228699194419573,
-     "ami_max": 0.3586291615415293,
+     "ami_min": 0.33876998499632127,
+     "ami_max": 0.35677355254230797,
      "seeds": 10
     }
    },
    "conservative~l2": {
     "ours": {
-     "ami": 0.5419082583732437,
-     "ari": 0.2496601596990432,
-     "pair_p": 0.3286300453310618,
-     "pair_r": 0.23731951201054063,
-     "pair_f1": 0.2756087392534,
-     "k_pred": 75,
+     "ami": 0.599601009892285,
+     "ari": 0.2683875554592946,
+     "pair_p": 0.38350620826244824,
+     "pair_r": 0.2348300805771391,
+     "pair_f1": 0.2912938975556954,
+     "k_pred": 76,
      "k_gold": 70
     },
     "kmeans": {
-     "ami": 0.5747712739275714,
-     "ari": 0.20832255368919195,
-     "pair_p": 0.41652018394694856,
-     "pair_r": 0.15515534434614883,
-     "pair_f1": 0.2260474048164986,
-     "k_pred": 75.0,
+     "ami": 0.6126093648817307,
+     "ari": 0.22711849954094468,
+     "pair_p": 0.45927275032452475,
+     "pair_r": 0.1661776195344173,
+     "pair_f1": 0.24404617283430002,
+     "k_pred": 76.0,
      "k_gold": 70.0,
-     "ami_min": 0.5613278120179842,
-     "ami_max": 0.5842790692029249,
+     "ami_min": 0.6007934660617918,
+     "ami_max": 0.6239643172348238,
      "seeds": 10
     }
    },
    "balanced~l3": {
     "ours": {
-     "ami": 0.5339106595323246,
-     "ari": 0.19070675169431697,
-     "pair_p": 0.1261107336728036,
-     "pair_r": 0.4699100182971151,
-     "pair_f1": 0.19885447602885023,
-     "k_pred": 169,
+     "ami": 0.6335829371202767,
+     "ari": 0.26872621341271397,
+     "pair_p": 0.18213377743451117,
+     "pair_r": 0.567807875595686,
+     "pair_f1": 0.27580010477199907,
+     "k_pred": 172,
      "k_gold": 219
     },
     "kmeans": {
-     "ami": 0.550155420140097,
-     "ari": 0.33539325068462045,
-     "pair_p": 0.3245167668372948,
-     "pair_r": 0.3567298293104745,
-     "pair_f1": 0.33983701279626927,
-     "k_pred": 169.0,
+     "ami": 0.6527894201284189,
+     "ari": 0.42125424607831186,
+     "pair_p": 0.40948027070379955,
+     "pair_r": 0.44204790569350394,
+     "pair_f1": 0.4250936130872539,
+     "k_pred": 172.0,
      "k_gold": 219.0,
-     "ami_min": 0.5379791796123354,
-     "ami_max": 0.5605403953193051,
+     "ami_min": 0.6464220923839223,
+     "ami_max": 0.6597455162312312,
      "seeds": 10
     }
    }

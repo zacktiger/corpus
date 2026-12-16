@@ -540,18 +540,18 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
    - **Decided 2026-12-14:** the baseline is now the mean of 10 k-means seeds, and synthetic quality is reported, not gated. The threshold is unchanged.
    - With the honest baseline, synthetic top~coarse sits just below the k-means mean (0.896 vs 0.901, range 0.894–0.909) and fine sits just above (0.940 vs 0.936). Quality is judged on 20NG and DBpedia, where it currently fails.
-2. **The public-data runs.** Current results, from 2026-12-14 with the nesting fix and the 10-seed k-means baseline, are in `eval/results/`. Re-runs with cached embeddings take 163 s (20NG) and 61 s (DBpedia). The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
+2. **The public-data runs.** Results are in `eval/results/`. The 20NG column is from 2026-12-14, with the title blend; its re-run with gated concat is pending. The DBpedia column is from 2026-12-16, with gated concat. Re-runs with cached embeddings take 163 s (20NG) and 61 s (DBpedia). The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
 
-   | Gate | 20NG | DBpedia |
+   | Gate | 20NG (blend, 12-14) | DBpedia (gated concat, 12-16) |
    |---|---|---|
    | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
-   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | PASS 0.374 vs 0.370 (a 0.004 margin; E4 measured k-means at 0.382) |
-   | Seed ARI (info only; target 0.9) | 0.393 | 0.372 |
-   | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.331 vs 0.346 (0.323–0.359) |
-   | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.542 vs 0.575 (0.561–0.584) |
-   | Quality, Balanced | – | **FAIL** 0.534 vs 0.550 (0.538–0.561) |
-   | Title blend ≥ concat (pair-F1, 30% junk) | **FAIL** 0.359 vs 0.372 | **FAIL** 0.239 vs 0.280 |
-   | Junk-title robustness (≤ 3 points lost) | PASS −1.0 | PASS −4.0 (scores *rose* with junk titles) |
+   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | **FAIL** 0.424 vs 0.426 (a 0.002 gap; with blend it passed 0.374 vs 0.370) |
+   | Seed ARI (info only; target 0.9) | 0.393 | 0.444 |
+   | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.343 vs 0.348 (0.339–0.357) |
+   | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.600 vs 0.613 (0.601–0.624) |
+   | Quality, Balanced | – | **FAIL** 0.634 vs 0.653 (0.646–0.660) |
+   | Title gate | **FAIL** blend 0.359 vs concat 0.372 | **FAIL** gated concat 0.261 vs body-only 0.283 |
+   | Junk-title robustness (≤ 3 points lost) | PASS −1.0 | PASS 1.4 |
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
    - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia the two are close. Seed ARI is low for k-means too (E4), so it isn't gated.
