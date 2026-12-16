@@ -303,3 +303,8 @@ Learned:
   - **Junk-title robustness can fail *because* titles help.** On 20NG at 300 notes, gated concat loses 6.5 points when 30% of titles become junk, but it still beats body-only (0.524 vs 0.490 AMI). The gate measures how much titles are worth as much as it measures fragility. The blend "passed" this gate at full size partly because it barely used titles.
   - **DBpedia 300 fails monotonic** (Balanced 62 = Liberal 62). Likely a harness calibration artifact, unconfirmed: the levels are set from DBpedia's 219 gold classes, which means folders of about 1 note at 300 notes, and the minimum folder size of 3 stops that.
   - Titles on DBpedia (entity names) still don't help: at 1,000 notes gated concat is 0.6 points below body-only.
+
+### E13: Where does the 20NG plan move when 10% of notes are dropped?            STATUS: RUNNING
+Date:        2026-12-16
+Question:    The 20NG robustness gate fails (drop 10% of notes, ARI on the rest 0.403 vs flat k-means 0.565). Which levels move, and which stage causes it: the micro-clusters, the Ward tree, or the size cuts?
+Hypothesis:  (written before the run) Most of the movement comes from the micro-clusters. Mini-batch k-means with the same seed on 90% of the data draws entirely new units, and changing only the seed (no drop) already gives ARI 0.394, almost the same as the drop's 0.403. So with the full run's units kept fixed (dropped notes removed), ARI should rise well above k-means' 0.565. With the full run's tree kept fixed too (only the cuts redone), it should be near 1. Movement should grow with depth (top level most stable).
