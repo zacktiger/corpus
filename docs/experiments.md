@@ -420,10 +420,35 @@ Learned:
   - **Hypothesis 1 was mostly wrong.** Conservative didn't change at all (same 76 folders, same AMI), and the largest Balanced folder only shrank from 302 to 233 notes; the median stayed at 10. A guess: the cut still peels small groups off first, now groups of 3–4 notes, which count as parts, so big remainders survive. The order of splits (highest merge first) looks like the real problem, not how tiny parts are counted. Not measured here.
   - Hypothesis 3 held: the folder count moved toward the target (172 → 244) and the k-means baseline moved with it.
 
-### E16: A cut that splits the largest part first            STATUS: RUNNING
+### E16: A cut that splits the largest part first            STATUS: DONE
 Date:        2026-12-17
 Question:    E14 traced DBpedia's quality loss to the cut undoing the highest merges first, which peels off a few outlying notes and leaves big mixed folders; E15 showed that not counting the tiny parts doesn't fix it. Does splitting the largest part first do better on the stage-0 gates?
 Hypothesis:  (written before the run, after the gates moved to fixed-k baselines on 2026-12-17)
              1. DBpedia: folder sizes even out (largest Balanced folder far below 302), and AMI rises at all three levels, since level 1 is cut the same way. Whether that reaches k-means at the gold k is unclear.
              2. 20NG: quality moves a little either way. Robustness is unclear. Cutting by size may be less sensitive to small changes in merge heights, but E13 put most of the movement in the tree itself, so a guess is a small change.
              A variant wins only if it passes more gates than today's code and breaks none that pass today.
+Setup:       `experiments/e16_split_largest_first.py`, at commit 18cbef6 (the script is committed with these results). It swaps `hierarchy.split_piece` for a version whose first loop splits the part with the most notes (ties by merge height) instead of the highest merge. Everything else, and the organizer default, is unchanged. The same `evaluate` call and levels as the CLI, seed 0, fixed-k gates. Today's numbers are eval/results from 2026-12-17.
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      every gate; a variant wins only if it passes more gates than today and breaks none
+Result:
+
+  | Gate | DBpedia today | DBpedia E16 | 20NG today | 20NG E16 |
+  |---|---|---|---|---|
+  | Quality top | FAIL 0.343 vs 0.350 | **PASS 0.354** vs 0.350 | PASS 0.553 vs 0.530 | PASS 0.564 vs 0.530 |
+  | Quality conservative | FAIL 0.600 vs 0.618 | FAIL 0.584 vs 0.618 | FAIL 0.633 vs 0.636 | FAIL 0.630 vs 0.636 |
+  | Quality balanced | PASS 0.634 vs 0.627 | **FAIL 0.625** vs 0.627 | – | – |
+  | Robustness | PASS 0.424 vs 0.374 | PASS 0.390 vs 0.374 | FAIL 0.403 vs 0.610 | FAIL 0.402 vs 0.610 |
+  | Titles help (≥ body-only, 0.5-pt tolerance) | FAIL 0.261 vs 0.283 | PASS 0.316 vs 0.317 | PASS 0.381 vs 0.360 | PASS 0.395 vs 0.360 |
+  | Folder counts C < B < L | 76 < 172 < 294 | 68 < 182 < 327 | 22 < 69 < 208 | 23 < 70 < 209 |
+  | Conservative folders: median / largest | 45.5 / 323 | 56.5 / 302 | 827.5 / 1,832 | 794 / 1,432 |
+  | Balanced folders: median / largest | 10 / 302 | 13 / 280 | 229 / 725 | 236.5 / 694 |
+  | **Gated failures** | **3 of 13** | **2 of 13** | **2 of 12** | **2 of 12** |
+
+  Nesting (0), names, `_Unsorted`, determinism, churn, speed and junk-title robustness pass in both.
+Timings:     307 s wall, peak 2.31 GB. DBpedia 88 s, 20NG 217 s, against 92 s and 223 s for today's runs. No anomalies.
+Learned:
+  - **By the rule written before the run, it does not win.** Total failures fall from 5 to 4, but DBpedia Balanced quality, which passes today, breaks (0.625 vs 0.627).
+  - **Hypothesis 1 was wrong.** Sizes barely even out: the largest Balanced folder only goes from 302 to 280 notes, the largest Conservative from 323 to 302. AMI rose only at the top level (0.343 → 0.354) and fell at Conservative (0.600 → 0.584) and Balanced (0.634 → 0.625).
+  - **Hypothesis 2 held.** 20NG quality moved a little (top +0.011, Conservative −0.003), and robustness didn't change (0.402 vs 0.403).
+  - Splitting the biggest part first still leaves a 280-note folder. A guess, not measured: inside that region the tree is a chain, a big group absorbing a few notes at a time, so any split of it peels off only a few notes, whatever the order. If so, the problem is in how the tree is built (Ward on cosine distances over micro-clusters counted as single points, open question 5), not in how it is cut. That fits E14, where a tree built on notes and cut globally scored 0.677.
+  - DBpedia's titles gate passed here (0.316 vs 0.317). It sits within the 0.5-point tolerance, and the title gate compares two plans that both changed, so this is one draw, not evidence that the cut fixes titles.
