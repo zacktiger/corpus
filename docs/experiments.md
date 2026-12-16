@@ -419,3 +419,11 @@ Learned:
   - **But both new passes come from the baseline moving, not from us getting better.** Balanced now has 244 folders instead of 172. Our AMI fell (0.634 → 0.625), and k-means at k = 244 fell further (0.653 → 0.615). Robustness is the same story: ours 0.424 → 0.358, k-means 0.426 → 0.354. The gates compare at our own k, so changing k changes the bar. In the variant's favour, 244 is closer to what the levels ask for (4,997 / 22 ≈ 227 folders) and to DBpedia's 219 gold classes than 172 was.
   - **Hypothesis 1 was mostly wrong.** Conservative didn't change at all (same 76 folders, same AMI), and the largest Balanced folder only shrank from 302 to 233 notes; the median stayed at 10. A guess: the cut still peels small groups off first, now groups of 3–4 notes, which count as parts, so big remainders survive. The order of splits (highest merge first) looks like the real problem, not how tiny parts are counted. Not measured here.
   - Hypothesis 3 held: the folder count moved toward the target (172 → 244) and the k-means baseline moved with it.
+
+### E16: A cut that splits the largest part first            STATUS: RUNNING
+Date:        2026-12-17
+Question:    E14 traced DBpedia's quality loss to the cut undoing the highest merges first, which peels off a few outlying notes and leaves big mixed folders; E15 showed that not counting the tiny parts doesn't fix it. Does splitting the largest part first do better on the stage-0 gates?
+Hypothesis:  (written before the run, after the gates moved to fixed-k baselines on 2026-12-17)
+             1. DBpedia: folder sizes even out (largest Balanced folder far below 302), and AMI rises at all three levels, since level 1 is cut the same way. Whether that reaches k-means at the gold k is unclear.
+             2. 20NG: quality moves a little either way. Robustness is unclear. Cutting by size may be less sensitive to small changes in merge heights, but E13 put most of the movement in the tree itself, so a guess is a small change.
+             A variant wins only if it passes more gates than today's code and breaks none that pass today.

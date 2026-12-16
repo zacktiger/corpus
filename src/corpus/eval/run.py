@@ -76,40 +76,59 @@ class Report:
 KMEANS_SEEDS = 10
 
 
-def _kmeans_scores(docs, vecs, idx_of, assign: dict[str, str], gold_key: str, seed: int = 0) -> tuple[dict, dict]:
-    """Our scores and k-means scores at the same k, on the same documents and vectors.
+def _kmeans_scores(docs, vecs, idx_of, assign: dict[str, str], gold_key: str, seed: int = 0) -> tuple[dict, dict, dict]:
+    """Our scores, and k-means scores on the same documents and vectors.
+
+    The bar is k-means at the gold k (the number of reference categories among the scored documents),
+    not at our k. Owner decision 2026-12-17 (experiments.md E15): compared at our own k, a method could
+    pass by choosing a folder count where k-means does badly. k-means at our k is still returned, as info.
 
     k-means alone varies a lot with its seed (on the synthetic set, AMI 0.923-0.956 over 10 seeds;
-    experiments.md E9), so the baseline is the mean over KMEANS_SEEDS seeds, not a single draw.
-    The returned k-means dict holds the mean of every score plus the AMI range across seeds.
+    experiments.md E9), so each baseline is the mean over KMEANS_SEEDS seeds, not a single draw.
+    Each k-means dict holds the mean of every score plus the AMI range across seeds.
     """
     ids = [d for d in assign if d in idx_of]
     gold = [docs[idx_of[d]].labels[gold_key] for d in ids]
     ours = scores([assign[d] for d in ids], gold)
-    k = max(2, len(set(assign[d] for d in ids)))
     x = vecs[[idx_of[d] for d in ids]]
-    runs = [scores(list(KMeans(n_clusters=k, n_init=3, random_state=seed + s).fit_predict(x)), gold)
-            for s in range(KMEANS_SEEDS)]
-    km = {key: float(np.mean([r[key] for r in runs])) for key in runs[0]}
-    km["ami_min"] = min(r["ami"] for r in runs)
-    km["ami_max"] = max(r["ami"] for r in runs)
-    km["seeds"] = KMEANS_SEEDS
-    return ours, km
+
+    def baseline(k: int) -> dict:
+        runs = [scores(list(KMeans(n_clusters=k, n_init=3, random_state=seed + s).fit_predict(x)), gold)
+                for s in range(KMEANS_SEEDS)]
+        km = {key: float(np.mean([r[key] for r in runs])) for key in runs[0]}
+        km["ami_min"] = min(r["ami"] for r in runs)
+        km["ami_max"] = max(r["ami"] for r in runs)
+        km["seeds"] = KMEANS_SEEDS
+        km["k"] = k
+        return km
+
+    at_gold = baseline(max(2, len(set(gold))))
+    k_ours = max(2, len(set(assign[d] for d in ids)))
+    at_ours = at_gold if k_ours == at_gold["k"] else baseline(k_ours)
+    return ours, at_gold, at_ours
 
 
 ROBUSTNESS_DRAWS = 3
 
 
+def robustness_k(n_docs: int, levels: Levels) -> int:
+    """The k-means k for the robustness gate: the folder count the Balanced level aims for
+    (documents / level-3 target size). Fixed by the settings, so it doesn't move with our own folder
+    count (owner decision 2026-12-17, experiments.md E15)."""
+    return max(2, round(n_docs / max(levels.level3, 1)))
+
+
 def _robustness(docs, base: Prefs, embed, full_plan, seed: int = 0) -> tuple[list[float], list[float]]:
     """ARI between the plan on all documents and the plan on a random 90%, on the documents they share.
 
-    Returns one value per draw for the organizer (balanced preset) and for flat k-means with the same k
-    and the same drops. This is the stability a user feels: how much the rest moves when notes come or go.
+    Returns one value per draw for the organizer (balanced preset) and for flat k-means with the same
+    drops, at robustness_k(). This is the stability a user feels: how much the rest moves when notes
+    come or go.
     """
     from sklearn.metrics import adjusted_rand_score
 
     full = leaf_assignment(full_plan)
-    k = max(2, len(set(full.values())))
+    k = robustness_k(len(docs), base.levels)
     ordered = sorted(docs, key=lambda d: d.id)
 
     def kmeans_labels(subset):
@@ -241,12 +260,15 @@ def evaluate(
 
     guard("evaluation")
     # Robustness: drop 10% of documents, rebuild, and compare on the documents both plans share.
-    # Same drops for flat k-means at the same k; we must be at least as robust.
+    # Same drops for flat k-means at the folder count Balanced aims for; we must be at least as robust.
     ours_r, km_r = _robustness(docs, base, embed, plans["balanced"], seed)
-    rep.details["robustness"] = {"ours": ours_r, "kmeans": km_r}
+    k_rob = robustness_k(len(docs), base.levels)
+    rep.details["robustness"] = {"ours": ours_r, "kmeans": km_r, "kmeans_k": k_rob,
+                                 "ours_k": topic_leaf_count(plans["balanced"])}
     rep.add(f"Robustness: drop 10% of documents, ARI on the rest (balanced, mean of {len(ours_r)} draws)",
-            np.mean(ours_r) >= np.mean(km_r), f"{np.mean(ours_r):.3f} vs k-means {np.mean(km_r):.3f}",
-            ">= flat k-means")
+            np.mean(ours_r) >= np.mean(km_r),
+            f"{np.mean(ours_r):.3f} (k={topic_leaf_count(plans['balanced'])}) vs k-means {np.mean(km_r):.3f} (k={k_rob})",
+            ">= flat k-means at the Balanced target k")
 
     guard("evaluation")
     # Churn: add 10% new documents to an applied plan.
@@ -293,12 +315,14 @@ def evaluate(
         plan = plans["conservative" if level == "top" else level]
         assign = leaf_assignment(plan, level=1 if level == "top" else None)
         assign = {d: f for d, f in assign.items() if key in sorted_docs[idx_of[d]].labels}
-        ours, km = _kmeans_scores(sorted_docs, vecs, idx_of, assign, key, seed)
-        quality[f"{level}~{key}"] = {"ours": ours, "kmeans": km}
-        rep.add(f"Quality {level} vs gold '{key}': AMI vs k-means mean of {km['seeds']} seeds (k={ours['k_pred']})",
+        ours, km, km_ours_k = _kmeans_scores(sorted_docs, vecs, idx_of, assign, key, seed)
+        quality[f"{level}~{key}"] = {"ours": ours, "kmeans": km, "kmeans_at_our_k": km_ours_k}
+        rep.add(f"Quality {level} vs gold '{key}': AMI (our k={ours['k_pred']}) vs k-means mean of {km['seeds']} "
+                f"seeds at gold k={km['k']}",
                 ours["ami"] >= km["ami"],
                 f"{ours['ami']:.3f} vs {km['ami']:.3f} (k-means range {km['ami_min']:.3f}-{km['ami_max']:.3f})",
-                ">= k-means mean" if gate_quality else ">= k-means mean (reported only: design section 9 gates quality on 20NG and DBpedia)",
+                ">= k-means mean at gold k" if gate_quality else
+                ">= k-means mean at gold k (reported only: design section 9 gates quality on 20NG and DBpedia)",
                 info=not gate_quality)
     rep.details["quality"] = quality
 

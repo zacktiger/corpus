@@ -220,11 +220,11 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
 |---|---|
 | Nesting and monotonicity: folder count rises Conservative < Balanced < Liberal, and every finer folder sits inside one coarser folder | 100%, asserted in CI |
 | Determinism: same seed or shuffled input | byte-identical plan |
-| Robustness: drop 10% of notes, rebuild | ARI on the remaining notes ≥ flat k-means at the same k, same drops |
+| Robustness: drop 10% of notes, rebuild | ARI on the remaining notes ≥ flat k-means at the folder count the Balanced level aims for, same drops (until 2026-12-17: at our own k) |
 | Seed stability (reported, not gated) | ARI between seeds 0 and 1; target 0.9 |
 | Churn: adding 10% new files | ≤ 5% of existing files move |
 | Departure = Keep at λ=1 | reproduces the user's folders exactly |
-| Matching the reference categories (AMI and pairwise F1) on 20NG and DBpedia, at the matched level | beats k-means at the same k and BERTopic defaults |
+| Matching the reference categories (AMI and pairwise F1) on 20NG and DBpedia, at the matched level | beats k-means at the number of reference categories (until 2026-12-17: at our own k) and BERTopic defaults |
 | Junk-title robustness | ≤ 3 F1 points lost with 30% junk titles; the default title mode ≥ body-only |
 | Section placement on synthetic daily notes | ≥ 80% |
 | Pins | honoured 100% |
@@ -232,6 +232,8 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
 | Owner: pairwise F1 on held-out pairs | ≥ 10 points above both "keep existing folders" and k-means |
 | Owner: intruder test (spot the odd file in a folder) | ≥ 80% |
 | Owner: folder names rated acceptable | ≥ 80% |
+
+**Owner decision 2026-12-17:** the k-means baselines use a fixed k (the number of reference categories for quality; the folder count the Balanced level aims for, documents ÷ level-3 target, for robustness), not our own folder count. Compared at our own k, a cut that made more folders passed two DBpedia gates while its own scores fell, because k-means got worse faster (experiments.md E15). The thresholds themselves are unchanged.
 
 **Headline metric (the deciding one): keep rate.** Sample 100 random files from the owner's chosen preset after applying it. The owner would leave **≥85%** where they are and keep **≥80%** of folder names unrenamed *(guesses)*. It is measured at first apply and again after 4 weeks of new files. Below that, the organizer isn't done, whatever F1 says. It is only valid while **0 source bytes have changed**.
 

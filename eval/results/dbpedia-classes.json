@@ -7,7 +7,7 @@
   {
    "name": "Speed: all three presets, per 10k documents (cached vectors)",
    "passed": true,
-   "value": "7.8 s",
+   "value": "7.2 s",
    "threshold": "< 120 s",
    "info": false
   },
@@ -55,9 +55,9 @@
   },
   {
    "name": "Robustness: drop 10% of documents, ARI on the rest (balanced, mean of 3 draws)",
-   "passed": false,
-   "value": "0.424 vs k-means 0.426",
-   "threshold": ">= flat k-means",
+   "passed": true,
+   "value": "0.424 (k=172) vs k-means 0.374 (k=227)",
+   "threshold": ">= flat k-means at the Balanced target k",
    "info": false
   },
   {
@@ -68,24 +68,24 @@
    "info": false
   },
   {
-   "name": "Quality top vs gold 'l1': AMI vs k-means mean of 10 seeds (k=10)",
+   "name": "Quality top vs gold 'l1': AMI (our k=10) vs k-means mean of 10 seeds at gold k=9",
    "passed": false,
-   "value": "0.343 vs 0.348 (k-means range 0.339-0.357)",
-   "threshold": ">= k-means mean",
+   "value": "0.343 vs 0.350 (k-means range 0.337-0.361)",
+   "threshold": ">= k-means mean at gold k",
    "info": false
   },
   {
-   "name": "Quality conservative vs gold 'l2': AMI vs k-means mean of 10 seeds (k=76)",
+   "name": "Quality conservative vs gold 'l2': AMI (our k=76) vs k-means mean of 10 seeds at gold k=70",
    "passed": false,
-   "value": "0.600 vs 0.613 (k-means range 0.601-0.624)",
-   "threshold": ">= k-means mean",
+   "value": "0.600 vs 0.618 (k-means range 0.607-0.631)",
+   "threshold": ">= k-means mean at gold k",
    "info": false
   },
   {
-   "name": "Quality balanced vs gold 'l3': AMI vs k-means mean of 10 seeds (k=172)",
-   "passed": false,
-   "value": "0.634 vs 0.653 (k-means range 0.646-0.660)",
-   "threshold": ">= k-means mean",
+   "name": "Quality balanced vs gold 'l3': AMI (our k=172) vs k-means mean of 10 seeds at gold k=219",
+   "passed": true,
+   "value": "0.634 vs 0.627 (k-means range 0.609-0.638)",
+   "threshold": ">= k-means mean at gold k",
    "info": false
   },
   {
@@ -135,10 +135,12 @@
     0.4256969840574302
    ],
    "kmeans": [
-    0.42303186779849655,
-    0.44364356753832423,
-    0.4116315598933449
-   ]
+    0.368454198974891,
+    0.3817853867605541,
+    0.37321533632109694
+   ],
+   "kmeans_k": 227,
+   "ours_k": 172
   },
   "replan_moved_share": 0.8131111111111111,
   "quality": {
@@ -153,6 +155,19 @@
      "k_gold": 9
     },
     "kmeans": {
+     "ami": 0.35022262442002167,
+     "ari": 0.15008390985194886,
+     "pair_p": 0.5627365181425202,
+     "pair_r": 0.20342320466220026,
+     "pair_f1": 0.29875373963675594,
+     "k_pred": 9.0,
+     "k_gold": 9.0,
+     "ami_min": 0.33674121113535915,
+     "ami_max": 0.3610990288030483,
+     "seeds": 10,
+     "k": 9
+    },
+    "kmeans_at_our_k": {
      "ami": 0.3476279338265315,
      "ari": 0.1440405095246474,
      "pair_p": 0.5702301267458336,
@@ -162,7 +177,8 @@
      "k_gold": 9.0,
      "ami_min": 0.33876998499632127,
      "ami_max": 0.35677355254230797,
-     "seeds": 10
+     "seeds": 10,
+     "k": 10
     }
    },
    "conservative~l2": {
@@ -176,6 +192,19 @@
      "k_gold": 70
     },
     "kmeans": {
+     "ami": 0.6177409599784045,
+     "ari": 0.23896537547310653,
+     "pair_p": 0.45643798733991936,
+     "pair_r": 0.17848652577652185,
+     "pair_f1": 0.25659965504605264,
+     "k_pred": 70.0,
+     "k_gold": 70.0,
+     "ami_min": 0.6069908488380271,
+     "ami_max": 0.6307648023245651,
+     "seeds": 10,
+     "k": 70
+    },
+    "kmeans_at_our_k": {
      "ami": 0.6126093648817307,
      "ari": 0.22711849954094468,
      "pair_p": 0.45927275032452475,
@@ -185,7 +214,8 @@
      "k_gold": 70.0,
      "ami_min": 0.6007934660617918,
      "ami_max": 0.6239643172348238,
-     "seeds": 10
+     "seeds": 10,
+     "k": 76
     }
    },
    "balanced~l3": {
@@ -199,6 +229,19 @@
      "k_gold": 219
     },
     "kmeans": {
+     "ami": 0.6270944541772877,
+     "ari": 0.39666888824098256,
+     "pair_p": 0.433783664798038,
+     "pair_r": 0.3715776272886882,
+     "pair_f1": 0.40022485930036805,
+     "k_pred": 219.0,
+     "k_gold": 219.0,
+     "ami_min": 0.6087803682514459,
+     "ami_max": 0.6384453040744673,
+     "seeds": 10,
+     "k": 219
+    },
+    "kmeans_at_our_k": {
      "ami": 0.6527894201284189,
      "ari": 0.42125424607831186,
      "pair_p": 0.40948027070379955,
@@ -208,7 +251,8 @@
      "k_gold": 219.0,
      "ami_min": 0.6464220923839223,
      "ami_max": 0.6597455162312312,
-     "seeds": 10
+     "seeds": 10,
+     "k": 172
     }
    }
   },
