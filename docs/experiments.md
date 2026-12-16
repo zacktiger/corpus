@@ -304,7 +304,45 @@ Learned:
   - **DBpedia 300 fails monotonic** (Balanced 62 = Liberal 62). Likely a harness calibration artifact, unconfirmed: the levels are set from DBpedia's 219 gold classes, which means folders of about 1 note at 300 notes, and the minimum folder size of 3 stops that.
   - Titles on DBpedia (entity names) still don't help: at 1,000 notes gated concat is 0.6 points below body-only.
 
-### E13: Where does the 20NG plan move when 10% of notes are dropped?            STATUS: RUNNING
+### E13: Where does the 20NG plan move when 10% of notes are dropped?            STATUS: DONE
 Date:        2026-12-16
 Question:    The 20NG robustness gate fails (drop 10% of notes, ARI on the rest 0.403 vs flat k-means 0.565). Which levels move, and which stage causes it: the micro-clusters, the Ward tree, or the size cuts?
 Hypothesis:  (written before the run) Most of the movement comes from the micro-clusters. Mini-batch k-means with the same seed on 90% of the data draws entirely new units, and changing only the seed (no drop) already gives ARI 0.394, almost the same as the drop's 0.403. So with the full run's units kept fixed (dropped notes removed), ARI should rise well above k-means' 0.565. With the full run's tree kept fixed too (only the cuts redone), it should be near 1. Movement should grow with depth (top level most stable).
+Setup:       `experiments/e13_robustness_breakdown.py`, at commit 734ec6c. The gate's exact drops (`random.Random(100 + s)`, s = 0–2), Prefs and 20NG levels. The rebuild on the remaining 90% is split into stages:
+             - **A**: full rebuild, as the gate does (new micro-clusters, new tree, new cuts).
+             - **A9**: as A, with level sizes recomputed for n = 90%, so the cuts aim for the same folder counts as the full plan.
+             - **B**: the full run's micro-clusters kept, minus the dropped notes; new tree, new cuts.
+             - **C**: the full run's tree kept, minus the dropped notes (emptied units pruned, merge heights kept); new cuts only.
+             - Core notes that weren't core in the full run (13–19 per draw) join their nearest unit in B and C.
+             ARI per level on the core notes both runs cluster, next to flat k-means at each level's k (seed 0, `n_init=3`, same drops), and seed 0 vs seed 1 with no drop.
+             Check: A's Balanced-plan ARI reproduces the gate exactly (0.404, 0.396, 0.407; eval/results/20-newsgroups.json).
+Dataset:     20NG, 18,846 posts (core 18,217; 4,402 units; 8 / 22 / 69 / 208 pieces at levels 1–4); cached bge-small vectors
+Metric:      ARI per level (1 top, 2 Conservative, 3 Balanced, 4 Liberal), mean of 3 draws. "Moved" = share of shared notes outside the full-run folder that best matches their new one.
+Result:
+
+  | Mean of 3 draws | Top (8) | Conservative (22) | Balanced (69) | Liberal (208) |
+  |---|---|---|---|---|
+  | A: full rebuild (the gate) | 0.624 | 0.533 | 0.405 | 0.322 |
+  | A9: A with level sizes for 90% | 0.624 | 0.523 | 0.397 | 0.319 |
+  | B: same micro-clusters, new tree and cuts | 0.795 | 0.672 | 0.596 | 0.659 |
+  | C: same tree, new cuts only | 0.992 | 0.996 | 0.953 | 0.966 |
+  | flat k-means, same k, same drops | 0.862 | 0.763 | 0.540 | 0.421 |
+  | seed 1 vs seed 0, no drop | 0.636 | 0.543 | 0.396 | 0.322 |
+
+  Share of notes that moved, same rows: A 22 / 30 / 45 / 48%; B 10 / 20 / 29 / 25%; C 1 / 0.3 / 5 / 4%; k-means 10 / 16 / 31 / 41%.
+
+  Where Balanced's lost ARI goes (1 − 0.405 = 0.595): new micro-clusters (A → B) 0.191, new tree on the same units (B → C) 0.357, the cuts (C) 0.047.
+
+  Worked example, draw 0. The full run's Balanced folder "Better, Runs, Win" has 677 notes, 608 of them rec.sport.baseball; 617 survive the drop.
+  - A (full rebuild): split three ways, 388 into "Braves, Cubs, Win", 150 into "Morris, Average, Player", 54 into "Rule, Bonds, Runner".
+  - C (same tree): all 617 stay together in "Better, Runs, Average".
+  - The largest folder, "Simms, Board, Video" (715 notes, PC hardware), goes 221 / 135 / 133 under A and stays whole (654) under C.
+
+  Other counts: A builds 3,947–3,968 units on the 90% (B keeps 4,154–4,175: the 4,402 full units minus 227–248 emptied by the drop). A and A9 give the same top-level pieces; A has 62–64 Balanced pieces vs 69 in full, A9 70–71.
+Timings:     174 s wall, peak 2.34 GB. Full build 16 s; each A or A9 build 13–17 s, each B or C build 4–6 s (B and C skip the mini-batch k-means, so it takes roughly 10 s of A's time: implied, not timed separately). No anomalies. A 6,000-post smoke run took 44 s, peak 1.72 GB, and showed the same pattern.
+Learned:
+  - **The cuts are not the problem.** With the tree kept, 95–100% of the structure survives at every level (C).
+  - **The hypothesis was half right.** Micro-clusters are part of it: re-drawing them alone, with no notes dropped (seed 1), costs as much as the whole drop (0.396 vs 0.405 at Balanced). But at Balanced the larger share comes from **rebuilding the tree on the same units minus 10% of notes** (0.357 of the 0.595 lost). The Ward tree over ~4,400 units is sensitive to small changes in its input, and new micro-clusters are one large such change. That reading fits all three rows but is an interpretation; which property of the tree causes it is unclear (open question 5, units counted as single points whatever their size, is one suspect, untested).
+  - **Keeping the units would already pass at the finer levels** (B vs k-means: Balanced 0.596 vs 0.540, Liberal 0.659 vs 0.421) but not at the coarser ones (top 0.795 vs 0.862, Conservative 0.672 vs 0.763).
+  - **Fewer folders on the smaller corpus is not the cause.** A9 matches the full folder counts and scores no better (0.397 vs 0.405).
+  - Side note: per-level k-means at Balanced here is 0.540 on core notes; the gate's k-means is 0.565 on all placed notes (it also includes the 514 title-only posts). Why they differ by 0.025 is unclear.

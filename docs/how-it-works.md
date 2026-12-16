@@ -555,6 +555,7 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
    - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia the two are close. Seed ARI is low for k-means too (E4), so it isn't gated.
+   - **Where 20NG's robustness goes** (experiments.md E13): at Balanced, ARI 0.405 after a full rebuild. Keeping the full run's micro-clusters raises it to 0.596, and keeping its tree too raises it to 0.953. So the cuts are stable, and the movement comes from re-drawing the micro-clusters and, more, from rebuilding the Ward tree on slightly changed units.
    - **Titles:** the blend was replaced by gated concat on 2026-12-16 (design §8.2). AMI rose by about 0.05–0.10 on both datasets, for us and for k-means alike, since both use the same vectors. On 20NG titles clearly help (0.381 vs body-only 0.360 pair-F1). On DBpedia, whose titles are entity names, body-only is still best (0.283 vs 0.261).
    - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
 
