@@ -540,22 +540,22 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
    - **Decided 2026-12-14:** the baseline is now the mean of 10 k-means seeds, and synthetic quality is reported, not gated. The threshold is unchanged.
    - With the honest baseline, synthetic top~coarse sits just below the k-means mean (0.896 vs 0.901, range 0.894–0.909) and fine sits just above (0.940 vs 0.936). Quality is judged on 20NG and DBpedia, where it currently fails.
-2. **The public-data runs.** Results are in `eval/results/`. The 20NG column is from 2026-12-14, with the title blend; its re-run with gated concat is pending. The DBpedia column is from 2026-12-16, with gated concat. Re-runs with cached embeddings take 163 s (20NG) and 61 s (DBpedia). The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
+2. **The public-data runs.** Results are in `eval/results/`, from 2026-12-16 with the default title mode gated concat. Values in brackets are the earlier blend runs. Re-runs with cached embeddings take 163 s (20NG) and 61 s (DBpedia). The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
 
-   | Gate | 20NG (blend, 12-14) | DBpedia (gated concat, 12-16) |
+   | Gate | 20NG | DBpedia |
    |---|---|---|
    | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
-   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.388 vs 0.539 | **FAIL** 0.424 vs 0.426 (a 0.002 gap; with blend it passed 0.374 vs 0.370) |
-   | Seed ARI (info only; target 0.9) | 0.393 | 0.444 |
-   | Quality, top level (AMI ≥ k-means mean) | **FAIL** 0.496 vs 0.508 (range 0.482–0.515) | **FAIL** 0.343 vs 0.348 (0.339–0.357) |
-   | Quality, Conservative | PASS 0.584 vs 0.579 (0.575–0.582) | **FAIL** 0.600 vs 0.613 (0.601–0.624) |
+   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.403 vs 0.565 [0.388 vs 0.539] | **FAIL** 0.424 vs 0.426 (a 0.002 gap; with blend it passed 0.374 vs 0.370) |
+   | Seed ARI (info only; target 0.9) | 0.394 | 0.444 |
+   | Quality, top level (AMI ≥ k-means mean) | PASS 0.553 vs 0.545 (range 0.521–0.557) [FAIL 0.496 vs 0.508] | **FAIL** 0.343 vs 0.348 (0.339–0.357) |
+   | Quality, Conservative | PASS 0.633 vs 0.630 (0.619–0.636) [PASS 0.584 vs 0.579] | **FAIL** 0.600 vs 0.613 (0.601–0.624) |
    | Quality, Balanced | – | **FAIL** 0.634 vs 0.653 (0.646–0.660) |
-   | Title gate | **FAIL** blend 0.359 vs concat 0.372 | **FAIL** gated concat 0.261 vs body-only 0.283 |
-   | Junk-title robustness (≤ 3 points lost) | PASS −1.0 | PASS 1.4 |
+   | Title gate | PASS gated concat 0.381 vs body-only 0.360 | **FAIL** gated concat 0.261 vs body-only 0.283 |
+   | Junk-title robustness (≤ 3 points lost) | PASS 1.0 | PASS 1.4 |
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
    - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia the two are close. Seed ARI is low for k-means too (E4), so it isn't gated.
-   - **Title blend:** on 20NG it is below concat even with clean titles (0.349 vs 0.396) and close to body-only (0.360). On DBpedia, body-only is best (0.283) and blend is worst. As the design (§8.2) requires, it was replaced on 2026-12-16 by gated concat. Re-run results with the new default replace this row.
+   - **Titles:** the blend was replaced by gated concat on 2026-12-16 (design §8.2). AMI rose by about 0.05–0.10 on both datasets, for us and for k-means alike, since both use the same vectors. On 20NG titles clearly help (0.381 vs body-only 0.360 pair-F1). On DBpedia, whose titles are entity names, body-only is still best (0.283 vs 0.261).
    - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
 
    Neither dataset runs in CI by default: the `public_eval` job is manual.

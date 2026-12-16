@@ -60,7 +60,7 @@ Neither setting edits, merges or deletes a note, and your originals are never to
 
 ## Where things stand
 
-*Updated 2026-12-15.* Short version: the organizer engine works and is measured; nothing a user touches exists yet.
+*Updated 2026-12-16, after switching the default title mode to gated concat.* Short version: the organizer engine works and is measured; nothing a user touches exists yet.
 
 | Part | State |
 |---|---|
@@ -68,8 +68,8 @@ Neither setting edits, merges or deletes a note, and your originals are never to
 | Organizer core (`src/corpus/organize`) | built and run from the command line on prepared data; doesn't read your files or move anything |
 | Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups, DBpedia, every stage-0 gate from design §9 |
 | Tests and CI | 53 tests pass; CI green |
-| 20 Newsgroups (18,846 posts) | 9 of 12 gates pass. Fails: robustness (0.388 vs k-means 0.539), top-level quality (0.496 vs 0.508), title blend vs concat |
-| DBpedia (5,000 abstracts) | 9 of 13 gates pass. Fails: quality at all 3 levels (by 0.015–0.033 AMI), title blend vs concat |
+| 20 Newsgroups (18,846 posts) | 11 of 12 gates pass. Fails: robustness (0.403 vs k-means 0.565). Quality now beats the k-means mean at both levels, narrowly |
+| DBpedia (5,000 abstracts) | 8 of 13 gates pass. Fails: quality at all 3 levels (by 0.005–0.019 AMI), robustness (0.424 vs 0.426), titles vs body-only (0.261 vs 0.283) |
 | Reading your real files, the library, previews, simplify | not started (stages 1–3) |
 
 The structure gates all pass: nesting, names, determinism, speed, `_Unsorted`, and no churn when notes are added. Grouping quality is about the same as plain k-means, not better. Experiments and their results: [docs/experiments.md](docs/experiments.md). How it works, step by step: [docs/how-it-works.md](docs/how-it-works.md).
