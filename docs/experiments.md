@@ -346,3 +346,44 @@ Learned:
   - **Keeping the units would already pass at the finer levels** (B vs k-means: Balanced 0.596 vs 0.540, Liberal 0.659 vs 0.421) but not at the coarser ones (top 0.795 vs 0.862, Conservative 0.672 vs 0.763).
   - **Fewer folders on the smaller corpus is not the cause.** A9 matches the full folder counts and scores no better (0.397 vs 0.405).
   - Side note: per-level k-means at Balanced here is 0.540 on core notes; the gate's k-means is 0.565 on all placed notes (it also includes the 514 title-only posts). Why they differ by 0.025 is unclear.
+
+### E14: Why is DBpedia Balanced below even the worst k-means seed?            STATUS: DONE
+Date:        2026-12-17
+Question:    DBpedia quality at Balanced~l3 is 0.634 AMI, below every one of 10 k-means seeds at the same k (0.646–0.660; eval/results, 2026-12-16). Which stage loses it: the micro-clusters, the Ward tree, the nested size cuts, or the folder sizes they produce?
+Hypothesis:  (written before the run)
+             1. Part of the gap is one draw against ten: ours is a single seed. Over 10 seeds ours should spread about ±0.01, so some of our seeds may reach the k-means range.
+             2. Micro-clusters are not the cause: k-means run on the same units should score about as well as k-means on notes.
+             3. Most of the loss is in the tree and the nested cuts. A flat cut of the same tree at k = 172 should land between ours and k-means. k-means forced to stay inside our Conservative folders should land near ours if the nesting is what costs.
+             4. Uneven sizes go with it: our largest Balanced folder has 302 notes against a target of 22. Folders above 3× the target should hold a large share of notes and be mixed.
+Setup:       `experiments/e14_dbpedia_quality.py`, at commit 0709ef2 (the script is committed with these results). The CLI's DBpedia levels and Prefs (targets 555 / 71 / 22 notes at levels 1–3). AMI on the 4,997 core notes at the k we make (10 / 76 / 172). Rows: ours over seeds 0–9; k-means on notes; k-means on the seed-0 micro-clusters (centroids, weighted by size); a global cut of the seed-0 tree at k (undo the k−1 highest merges); the organizer with no micro-clusters (tree on the 4,997 notes), with today's nested cuts and with a global cut; k-means inside each of our parent folders with as many parts as we made there.
+             Checks: the seed-0 harness numbers reproduce eval/results exactly (0.343 / 0.600 / 0.634 vs k-means 0.348 / 0.613 / 0.653). The replay of the largest folder's cut ends in 4 parts, the same as the real cut.
+Dataset:     DBpedia, 5,000 abstracts (seed 0); 1,214 micro-clusters at seed 0; cached bge-small vectors
+Metric:      AMI at top~l1, conservative~l2, balanced~l3; mean [min, max] where seeds vary
+Result:
+
+  | Row | top~l1 (k 10) | conservative~l2 (k 76) | balanced~l3 (k 172) |
+  |---|---|---|---|
+  | ours, seeds 0–9 | 0.347 [0.320, 0.366] | 0.601 [0.590, 0.610] | 0.636 [0.624, 0.647] |
+  | k-means on notes, seeds 0–9 (the baseline) | 0.348 [0.339, 0.357] | 0.613 [0.601, 0.624] | 0.653 [0.646, 0.660] |
+  | k-means on our micro-clusters, seeds 0–9 | 0.360 [0.340, 0.390] | 0.611 [0.602, 0.618] | 0.663 [0.659, 0.667] |
+  | global cut of our tree (seed 0) | 0.343 | 0.602 | 0.642 |
+  | tree on notes (no micro-clusters), nested cuts as now | 0.347 | 0.604 | 0.643 |
+  | **tree on notes, global cut at our k** | 0.347 | 0.608 | **0.677** |
+  | k-means inside our parent folders, seeds 0–9 | – | 0.611 [0.603, 0.623] | 0.645 [0.640, 0.650] |
+
+  Folder sizes at Balanced (target 22; "big" = over 3× the target, 66 notes):
+
+  | | median | 90th percentile | largest | share of notes in big folders |
+  |---|---|---|---|---|
+  | ours | 10 | 85 | 302 | 56% (21 folders) |
+  | k-means | 28 | 46 | 76 | 1.5% (1 folder) |
+  | global cut of our tree | 8 | 87 | 300 | 59% (22 folders; also 21 folders under 3 notes) |
+
+  Worked example: the largest Balanced folder, "Endemic, Young, Small", has 302 notes from 23 l3 classes (Fungus 39, Reptile 37, Crustacean 29, ...); 219 of them are l2 Animal. Its parent (a Conservative folder of 323 notes) asked for ⌈323 / 22⌉ = 15 parts. Undoing that parent's 14 highest merges gave parts of 289, 13, 4, 4, 2, 2 and nine single notes. The 11 parts under 3 notes were attached back to their nearest sibling, leaving 4 folders, one of them 302. The next largest are the same shape: "Team, Played, Final" (242 notes, 31 classes, soccer players, tournaments and managers) and "Team, Competed, Summer" (201, 30 classes).
+Timings:     83 s wall, peak 2.34 GB. Seed-0 build 3.8 s, the other 9 seeds 36 s (4 s each), k-means on notes 11 s, tree on notes 3.0 s; in line with E4 (4.6 s and 2.9 s). An earlier attempt stopped at 27 s with exit code 3 (0.9 GB free; Docker Desktop had restarted) and is not used.
+Learned:
+  - **Hypothesis 1 was wrong: it isn't seed luck.** Seed 0 (0.634) sits at our 10-seed mean (0.636); our best seed (0.647) just reaches k-means' worst (0.646). The gap of about 0.017 is real.
+  - **Hypothesis 2 held for k-means:** on our micro-clusters it scores 0.663, above k-means on notes. But the tree does lose to micro-clusters when it is cut globally: 0.642 with them, 0.677 without.
+  - **The size-target cut is where the tree loses, by the mechanism in the worked example.** A parent's highest merges first peel off a few outlying notes. Those come back as "tiny" parts, and the big remainder is never split. The result: 56% of notes sit in folders over 3× the target, against 1.5% for k-means. Hypothesis 3 placed most of the loss in the tree and the cuts; that held, but the cuts matter more than the tree.
+  - **The tree on notes with a global cut beats k-means at Balanced (0.677 vs 0.653) and nearly ties it above** (0.608 vs 0.613; 0.347 vs 0.348). Global cuts of one tree at 10, 76 and 172 folders nest by construction. So nesting itself isn't the cost (k-means kept inside our parents loses only 0.008); the per-parent size targets are. Caveats: one deterministic run; the global cut leaves tiny folders (21 under 3 notes when cutting our micro-cluster tree; for the tree on notes, not measured); a tree on notes needs an n × n matrix, so this route is not open at 20NG's size (E4: ~2.6 GB); and the design's per-preset size ranges would no longer be what decides the cut.
+  - Hypothesis 4 held as a description (56% vs 1.5% of notes in big folders) but unevenness alone doesn't set the score: the global cut of our tree is just as uneven and scores higher (0.642 vs 0.634).
