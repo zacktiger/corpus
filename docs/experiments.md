@@ -264,3 +264,42 @@ Learned:
   - **Size 32 has the fewest failures (5), but it caps granularity.** 5,000 / 32 ≈ 156 micro-clusters, and the tree can't make more leaves than units. So DBpedia Liberal stops at 148 folders, next to Balanced's 147; at size 4 it is 300. It would pass by removing the Liberal preset's room to differ.
   - **20NG robustness fails at every size** (0.43–0.45 vs k-means 0.53–0.58). Its cause is not the micro-cluster size. Unclear what it is; the tree and the cuts are the next suspects.
   - Size 8 matches size 4's failure count, runs about 2× faster and raises robustness on both datasets (DBpedia 0.374 → 0.412, 20NG 0.388 → 0.433). That is one seed only.
+
+### E12: Gates at personal-notes scale (300 and 1,000 notes)            STATUS: DONE
+Date:        2026-12-16
+Question:    Real note collections are hundreds to a few thousand notes. Below 4,000 notes the organizer builds the tree directly on notes (no micro-clusters, no randomness). How does it do on the stage-0 gates at that size?
+Hypothesis:  (written before the run) Robustness should be better than at full size, since the direct build had the best robustness in E4. Quality vs k-means: unclear.
+Setup:       `corpus eval organize --dataset {20ng,dbpedia} --limit {300,1000}`, plus synthetic (533 notes), at commit 172ca08 with the new default title mode, gated concat. `--limit` draws a random sample (seed 0). Level sizes scale with n, as at full size.
+Dataset:     20NG and DBpedia samples; cached bge-small vectors where available
+Metric:      every gate
+Result:
+
+  | Gate | 20NG 300 | 20NG 1,000 | DBpedia 300 | DBpedia 1,000 |
+  |---|---|---|---|---|
+  | Robustness, ours vs k-means | **PASS 0.639 vs 0.346** | **PASS 0.502 vs 0.307** | **PASS 0.636 vs 0.328** | **PASS 0.636 vs 0.376** |
+  | Quality top | PASS 0.572 vs 0.513 | FAIL 0.523 vs 0.540 | PASS 0.367 vs 0.295 | FAIL 0.336 vs 0.358 |
+  | Quality conservative | PASS 0.603 vs 0.508 | FAIL 0.559 vs 0.588 | PASS 0.367 vs 0.336 | PASS 0.512 vs 0.438 |
+  | Quality balanced | – | – | PASS 0.385 vs 0.326 | PASS 0.497 vs 0.407 |
+  | Junk-title robustness (≤ 3 pts) | FAIL 6.5 | PASS 2.5 | PASS −2.4 | PASS −0.6 |
+  | Titles help (≥ body-only) | PASS 0.379 vs 0.369 | PASS 0.371 vs 0.372 | PASS 0.316 vs 0.295 | FAIL 0.374 vs 0.380 |
+  | Monotonic C < B < L | PASS 22 < 55 < 61 | PASS 23 < 74 < 177 | **FAIL 59 < 62 < 62** | PASS 75 < 215 < 217 |
+  | Nesting, names, `_Unsorted`, determinism, churn, speed | PASS | PASS | PASS | PASS |
+
+  Synthetic: every gated row passes.
+
+  Title modes, AMI clean / 30% junk:
+
+  | Mode | 20NG 300 | 20NG 1,000 | DBpedia 300 | DBpedia 1,000 |
+  |---|---|---|---|---|
+  | blend | 0.515 / 0.470 | 0.520 / 0.518 | 0.286 / 0.336 | 0.411 / 0.438 |
+  | concat | 0.603 / 0.521 | 0.559 / 0.534 | 0.385 / 0.396 | 0.497 / 0.504 |
+  | gated concat | 0.603 / 0.524 | 0.559 / 0.524 | 0.385 / 0.405 | 0.497 / 0.495 |
+  | body | 0.490 / 0.490 | 0.519 / 0.519 | 0.385 / 0.385 | 0.508 / 0.508 |
+
+Timings:     synthetic 30 s, DBpedia 21 s and 38 s, 20NG 119 s and 272 s; peak 1.2–2.2 GB. 20NG's small runs are slow for their size. Guess: embedding title + body texts that weren't cached; the progress lines were filtered out, so this is unconfirmed.
+Learned:
+  - **Robustness at this scale is about twice k-means** (0.50–0.64 vs 0.31–0.38) on every sample. The robustness failure is a large-corpus problem, tied to the micro-cluster path above 4,000 notes.
+  - **Quality beats k-means at 300 notes on every level of both datasets**, and at 1,000 on DBpedia's finer levels by a wide margin (0.512 vs 0.438, 0.497 vs 0.407). It fails at 1,000 on 20NG (both levels) and on DBpedia's top level. One sample each, so this is mixed, not a win.
+  - **Junk-title robustness can fail *because* titles help.** On 20NG at 300 notes, gated concat loses 6.5 points when 30% of titles become junk, but it still beats body-only (0.524 vs 0.490 AMI). The gate measures how much titles are worth as much as it measures fragility. The blend "passed" this gate at full size partly because it barely used titles.
+  - **DBpedia 300 fails monotonic** (Balanced 62 = Liberal 62). Likely a harness calibration artifact, unconfirmed: the levels are set from DBpedia's 219 gold classes, which means folders of about 1 note at 300 notes, and the minimum folder size of 3 stops that.
+  - Titles on DBpedia (entity names) still don't help: at 1,000 notes gated concat is 0.6 points below body-only.
