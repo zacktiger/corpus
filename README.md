@@ -89,7 +89,7 @@ notes ──► DocFeatures ──► vectors ──► one merge tree ──►
 ```
 
 1. **Features.** Each note becomes a `DocFeatures` record: title, sections, source folder, links and date. In stage 0 these come from test datasets. From stage 1 they come from your files.
-2. **Vectors.** Each section is embedded with `bge-small-en-v1.5`, which gives 384 numbers per text, on the CPU. A note's vector blends its title and body. The title counts more when it really describes the body, and not at all when it is junk such as `Untitled` or `scan_0034`.
+2. **Vectors.** Each section is embedded with `bge-small-en-v1.5`, which gives 384 numbers per text, on the CPU. The title and body are embedded together as one text. A junk title such as `Untitled` or `scan_0034` is left out, so only the body counts. (Until 2026-12-16 the title and body were embedded separately and blended; that scored worse in every test.)
 3. **One tree.** Notes are merged bottom-up into one tree. Above 4,000 notes they are first grouped into small k-means micro-clusters of about 4 notes, to keep memory down. Distances shrink a little for notes that share a source folder or link to each other, so your existing structure pulls on the result as much as the *departure* setting allows.
 4. **Three cuts.** Conservative, Balanced and Liberal are cuts of that same tree at different depths, so finer folders always sit inside coarser ones.
 5. **Names.** Each folder is named after the words that are most distinctive to it compared with its siblings (c-TF-IDF).

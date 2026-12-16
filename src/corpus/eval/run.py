@@ -329,10 +329,14 @@ def evaluate(
     drop = title_res[default]["clean"]["pair_f1"] - title_res[default]["junk"]["pair_f1"]
     rep.add(f"Junk-title robustness ({default}): pair-F1 lost with 30% junk titles", drop <= 0.03,
             f"{drop * 100:.1f} pts", "<= 3 pts")
-    if default == "blend":
-        b, c = title_res["blend"]["junk"]["pair_f1"], title_res["concat"]["junk"]["pair_f1"]
-        rep.add("Title blend >= concat baseline (pair-F1, 30% junk)", b >= c - 0.005,
-                f"{b:.3f} vs {c:.3f}", ">= concat (0.5 pt tolerance)")
+    # Titles must not hurt: the default title mode is at least as good as ignoring titles.
+    if default != "body":
+        d, bo = title_res[default]["junk"]["pair_f1"], title_res["body"]["junk"]["pair_f1"]
+        rep.add(f"Titles help: {default} >= body-only (pair-F1, 30% junk)", d >= bo - 0.005,
+                f"{d:.3f} vs {bo:.3f}", ">= body-only (0.5 pt tolerance)")
+    rep.add("Title modes, AMI clean / 30% junk", True,
+            "; ".join(f"{m} {r['clean']['ami']:.3f}/{r['junk']['ami']:.3f}" for m, r in title_res.items()),
+            "reported only", info=True)
     return rep
 
 

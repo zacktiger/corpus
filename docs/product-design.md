@@ -187,6 +187,7 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
    - Junk-title gates come first: `untitled`, `document\d*`, `scan_\d+`, bare dates, ID strings and PDF metadata like "Microsoft Word - x.doc". A junk title gets weight 0, so the body alone decides.
    - Otherwise `v = norm(α·title + (1−α)·body)` with `α = 0.3 · s`. Here *s* is the self-retrieval score `1 − log(r)/log(N)`: use the title as a query over all documents and find the rank *r* of the file's own body. The 0.3 is a guess.
    - This blend must beat two simple baselines, embedding `"{title}\n\n{body}"` as one string and body-only, or it is replaced by the better baseline. Derived titles never count as title evidence, because they come from the body.
+   - **Outcome (2026-12-16):** the blend lost to concat in every measured run and to body-only on DBpedia. The default is now *gated concat*: `"{title}\n\n{body}"`, or the body alone when the title fails the junk gate. The blend stays as an option.
 4. **Hierarchy.** k-means into about 2√n micro-clusters, then average-linkage agglomerative clustering on their centroids. This scales to about 20k documents in 15 GB *(guess)*. Distances are adjusted by structure the user already created:
    `d' = d · (1 − β·linkfrac) · (1 − λ·samefolderfrac)`
    - β ≈ 0.3 *(guess)* lets wikilinks pull documents together.
@@ -224,7 +225,7 @@ organize(items: list[DocFeatures], prefs: Prefs, prior: Plan | None,
 | Churn: adding 10% new files | ≤ 5% of existing files move |
 | Departure = Keep at λ=1 | reproduces the user's folders exactly |
 | Matching the reference categories (AMI and pairwise F1) on 20NG and DBpedia, at the matched level | beats k-means at the same k and BERTopic defaults |
-| Junk-title robustness | ≤ 3 F1 points lost with 30% junk titles; title blend ≥ the concat baseline |
+| Junk-title robustness | ≤ 3 F1 points lost with 30% junk titles; the default title mode ≥ body-only |
 | Section placement on synthetic daily notes | ≥ 80% |
 | Pins | honoured 100% |
 | Speed | 10k items in under 2 minutes on CPU |

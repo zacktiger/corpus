@@ -139,6 +139,8 @@ Tests use `HashingEmbedder`, a 4,096-dimension bag-of-words with no model, so th
 
 ## Step 3. Title/body blend
 
+> **Default changed on 2026-12-16.** The default is now `gated_concat`: embed `title + "\n\n" + body` as one text, and use the body alone when the title fails the junk-title gate below. The blend this step describes is still available as `title_mode="blend"`. It was replaced because it scored below concat or body-only in every measured run (AMI on a 6,000-note 20NG sample: blend 0.513, gated concat 0.580, body 0.503; on DBpedia: 0.534, 0.634, 0.639). Design §8.2 says the blend is replaced when a baseline beats it. The junk-title gate below is used by both modes.
+
 **Concept.** A good title is a compact summary, so it should help. A junk title should not. The title's weight depends on how well it finds its own body.
 
 **Where.** `organize/titles.py`: `is_junk_title`, `self_retrieval`, `doc_vectors`.
@@ -517,7 +519,7 @@ Balanced splits each group into about 2.5 folders. That keeps precision high and
 | 10 | Quality at each matched level: our AMI ≥ the mean k-means AMI at the same k, same vectors | ≥ | the tree beats the obvious baseline | k-means: mean of 10 seeds, `n_init=3` each, range reported. Gated on 20NG and DBpedia; on synthetic it's reported as "info" only (design §9; E9). |
 | 11 | Daily-note sections linked to the right folder | ≥ 80% | multi-topic notes are findable | synthetic only |
 | 12 | Junk titles: pair-F1 lost with 30% junk titles (blend) | ≤ 3 points | junk titles don't break placement | on a sample of ≤ 6,000 notes |
-| 13 | Title blend ≥ concat baseline (pair-F1, 30% junk) | within 0.5 points | the blend earns its complexity | |
+| 13 | Titles help: default title mode ≥ body-only (pair-F1, 30% junk) | within 0.5 points | using titles must not be worse than ignoring them | was "blend ≥ concat" until the default changed on 2026-12-16. All four modes' AMI are reported as an info row |
 
 The thresholds are the design's guesses, fixed before the first run (§9).
 
@@ -553,7 +555,7 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
    - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia the two are close. Seed ARI is low for k-means too (E4), so it isn't gated.
-   - **Title blend:** on 20NG it is below concat even with clean titles (0.349 vs 0.396) and close to body-only (0.360). On DBpedia, body-only is best (0.283) and blend is worst. The design (§8.2) says the blend is replaced if a baseline beats it.
+   - **Title blend:** on 20NG it is below concat even with clean titles (0.349 vs 0.396) and close to body-only (0.360). On DBpedia, body-only is best (0.283) and blend is worst. As the design (§8.2) requires, it was replaced on 2026-12-16 by gated concat. Re-run results with the new default replace this row.
    - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
 
    Neither dataset runs in CI by default: the `public_eval` job is manual.

@@ -70,7 +70,10 @@ class Levels:
 class Prefs:
     granularity: Granularity = "balanced"
     departure: Departure = "blend"
-    title_mode: TitleMode = "blend"
+    # gated_concat: embed "title + body" as one text, leaving out junk titles. It replaced the blend as
+    # the default on 2026-12-16: the blend scored below concat or body-only in every measured run
+    # (docs/experiments.md E1/E11 numbers, eval/results title_modes). Design section 8.2.
+    title_mode: TitleMode = "gated_concat"
     title_weight: float = 0.3  # alpha cap for the blend; design section 8.2
     link_weight: float = 0.3  # beta: how strongly wikilinks pull documents together
     folder_weight: float | None = None  # overrides DEPARTURE_WEIGHT when set

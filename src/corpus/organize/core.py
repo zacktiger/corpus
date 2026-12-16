@@ -353,7 +353,9 @@ def _plan_from_levels(ctx: _Context, granularity: str) -> Plan:
             elif p.title_mode == "blend":
                 reason = f"placed by title and body (title weight {alpha[i]:.2f})"
             else:
-                reason = f"placed by {p.title_mode} representation"
+                reason = {"concat": "placed by title and body, embedded together",
+                          "gated_concat": "placed by title and body, embedded together",
+                          "body": "placed by body (titles not used)"}.get(p.title_mode, f"placed by {p.title_mode}")
         members.append(Member(ctx.ids[i], f, "home", _r(score), reason))
 
     # Links: long sections of multi-section documents whose nearest folder is not their home.
