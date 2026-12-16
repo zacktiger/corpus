@@ -387,3 +387,35 @@ Learned:
   - **The size-target cut is where the tree loses, by the mechanism in the worked example.** A parent's highest merges first peel off a few outlying notes. Those come back as "tiny" parts, and the big remainder is never split. The result: 56% of notes sit in folders over 3× the target, against 1.5% for k-means. Hypothesis 3 placed most of the loss in the tree and the cuts; that held, but the cuts matter more than the tree.
   - **The tree on notes with a global cut beats k-means at Balanced (0.677 vs 0.653) and nearly ties it above** (0.608 vs 0.613; 0.347 vs 0.348). Global cuts of one tree at 10, 76 and 172 folders nest by construction. So nesting itself isn't the cost (k-means kept inside our parents loses only 0.008); the per-parent size targets are. Caveats: one deterministic run; the global cut leaves tiny folders (21 under 3 notes when cutting our micro-cluster tree; for the tree on notes, not measured); a tree on notes needs an n × n matrix, so this route is not open at 20NG's size (E4: ~2.6 GB); and the design's per-preset size ranges would no longer be what decides the cut.
   - Hypothesis 4 held as a description (56% vs 1.5% of notes in big folders) but unevenness alone doesn't set the score: the global cut of our tree is just as uneven and scores higher (0.642 vs 0.634).
+
+### E15: A size-target cut that doesn't count tiny peeled-off parts            STATUS: DONE
+Date:        2026-12-17
+Question:    E14 found that a parent asked for k parts often gets them by peeling off a few single notes, which are then attached back, so its big remainder is never split. If tiny parts don't count toward k, do the stage-0 gates improve on 20NG and DBpedia?
+Hypothesis:  (written before the run)
+             1. DBpedia: the share of notes in Balanced folders over 3× the target falls well below today's 56%, and AMI at Conservative and Balanced rises to or above the k-means mean (0.613, 0.653). The top level barely changes (it has no parent).
+             2. 20NG: smaller quality change, since its quality gates already pass narrowly. Robustness changes little, because E13 put most of 20NG's movement in the micro-clusters and the tree, not the cuts.
+             3. Folder counts move toward the targets, so k-means baselines move with them (they use our k).
+             A variant wins only if it passes more gates than today's code and breaks none that pass today.
+Setup:       `experiments/e15_cut_ignores_tiny.py`, at commit 022a0c8 (the script is committed with these results). It swaps `hierarchy.split_piece` for a version that keeps undoing a piece's highest merges until k parts have at least 3 notes (`min_size`), and never splits a part already under 3. Everything else, and the organizer default, is unchanged. The same `evaluate` call and levels as the CLI, seed 0. Today's numbers are the committed eval/results (2026-12-16).
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      every gate; a variant wins only if it passes more gates than today and breaks none
+Result:
+
+  | Gate | DBpedia today | DBpedia E15 | 20NG today | 20NG E15 |
+  |---|---|---|---|---|
+  | Quality top | FAIL 0.343 vs 0.348 | FAIL 0.343 vs 0.348 (unchanged) | PASS 0.553 vs 0.545 | PASS, identical |
+  | Quality conservative | FAIL 0.600 vs 0.613 | FAIL 0.600 vs 0.613 (unchanged) | PASS 0.633 vs 0.630 | PASS, identical |
+  | Quality balanced | FAIL 0.634 vs 0.653 (k 172) | **PASS 0.625 vs 0.615 (k 244**; range 0.609–0.629) | – | – |
+  | Robustness | FAIL 0.424 vs 0.426 | **PASS 0.358 vs 0.354** | FAIL 0.403 vs 0.565 | FAIL 0.403 vs 0.565 |
+  | Titles help (≥ body-only) | FAIL 0.261 vs 0.283 | FAIL 0.369 vs 0.385 | PASS | PASS |
+  | Folder counts C < B < L | 76 < 172 < 294 | 76 < 244 < 341 | 22 < 69 < 208 | 22 < 69 < 209 |
+  | Balanced folders: median / largest | 10 / 302 | 10 / 233 | 229 / 725 | 229 / 725 |
+  | **Gated failures** | **5 of 13** | **3 of 13** | **1 of 12** | **1 of 12** |
+
+  Nesting (0), names, `_Unsorted`, determinism, churn, speed and junk-title robustness pass in both. The variant made 7,503 extra splits over 3,335 split pieces on DBpedia (all runs inside `evaluate`, including robustness and title modes) and 10 over 1,007 on 20NG. On 20NG every gated number equals the committed one to 3 decimals (robustness per draw 0.4043 / 0.3963 / 0.4071 vs 0.4044 / 0.3962 / 0.4071).
+Timings:     288 s wall, peak 2.31 GB. DBpedia 81 s and 20NG 205 s, against 61 s and 163 s for the committed runs: 26–33% slower. On DBpedia the extra splits may account for some of it. On 20NG they can't (10 splits), so the cause is unclear. Guess: this script runs at below-normal priority, and run-to-run variance at that size is large (E11's size-4 run took 308 s).
+Learned:
+  - **By the rule written before the run, the variant wins:** DBpedia goes from 5 to 3 gated failures, and nothing that passed breaks. 20NG is unaffected (hypothesis 2 held).
+  - **But both new passes come from the baseline moving, not from us getting better.** Balanced now has 244 folders instead of 172. Our AMI fell (0.634 → 0.625), and k-means at k = 244 fell further (0.653 → 0.615). Robustness is the same story: ours 0.424 → 0.358, k-means 0.426 → 0.354. The gates compare at our own k, so changing k changes the bar. In the variant's favour, 244 is closer to what the levels ask for (4,997 / 22 ≈ 227 folders) and to DBpedia's 219 gold classes than 172 was.
+  - **Hypothesis 1 was mostly wrong.** Conservative didn't change at all (same 76 folders, same AMI), and the largest Balanced folder only shrank from 302 to 233 notes; the median stayed at 10. A guess: the cut still peels small groups off first, now groups of 3–4 notes, which count as parts, so big remainders survive. The order of splits (highest merge first) looks like the real problem, not how tiny parts are counted. Not measured here.
+  - Hypothesis 3 held: the folder count moved toward the target (172 → 244) and the k-means baseline moved with it.
