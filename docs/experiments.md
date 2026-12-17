@@ -453,7 +453,7 @@ Learned:
   - Splitting the biggest part first still leaves a 280-note folder. A guess, not measured: inside that region the tree is a chain, a big group absorbing a few notes at a time, so any split of it peels off only a few notes, whatever the order. If so, the problem is in how the tree is built (Ward on cosine distances over micro-clusters counted as single points, open question 5), not in how it is cut. That fits E14, where a tree built on notes and cut globally scored 0.677.
   - DBpedia's titles gate passed here (0.316 vs 0.317). It sits within the 0.5-point tolerance, and the title gate compares two plans that both changed, so this is one draw, not evidence that the cut fixes titles.
 
-### E17: Is the tree a chain, and does weighting micro-clusters by size fix it?            STATUS: RUNNING
+### E17: Is the tree a chain, and does weighting micro-clusters by size fix it?            STATUS: DONE
 Date:        2026-12-17
 Question:    E14–E16 left big mixed folders (DBpedia's largest Balanced folder: 302 notes, 23 classes) that no change to the cut could break up. Is the tree a chain in those places (each merge adds only a few notes to one big group)? Does building it with each micro-cluster weighted by its number of notes make it less chain-like and the gates better?
 Hypothesis:  (written before the run)
@@ -465,6 +465,40 @@ Hypothesis:  (written before the run)
 Setup:       `experiments/e17_tree_weighting.py`. Weighted Ward is a nearest-neighbour-chain implementation with Lance–Williams updates, whose starting distance between units of n_i and n_j notes is 2·n_i·n_j/(n_i+n_j)·e², with e the unit distance (the same convention as SciPy, where two single points start at e). A self-test checks it against SciPy at unit weights, and against SciPy on notes copied n_i times. It is swapped in for `core.build_tree` in this script only; the folder and link shrink and everything else are unchanged. Part 1 (chain check) at seed 0 needs no gates. Part 2 runs the same `evaluate` call and levels as the CLI per variant, seed 0, fixed-k gates.
 Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
 Metric:      share of big nodes that peel (smaller child under 5% of the node); every gate
-Result:      –
-Timings:     –
-Learned:     –
+Result:      Part 1, chain check (seed 0). "Peels" = nodes of at least 2× the Balanced target (DBpedia 44 notes, 20NG 628) whose smaller child holds under 5% of the node.
+
+  | Tree | DBpedia peels | DBpedia largest Balanced folder | DBpedia first 15 splits from its parent that peel | 20NG peels | 20NG largest Balanced |
+  |---|---|---|---|---|---|
+  | today | 49.5% of 368 | 302 (parent 323) | 14 of 15 | 3.5% of 57 | 715 |
+  | V1 weighted | 51.4% of 391 | 116 (parent 141) | 13 of 15 | 4.0% of 50 | 695 |
+  | V2 exact | 11.5% of 208 | 99 (parent 125) | 1 of 3 | 1.9% of 54 | 847 |
+  | direct (one unit per note) | 0% of 177 | 53 (parent 154) | 0 of 10 | – | – |
+
+  Worked example, today's DBpedia tree. Walking down from the 323-note parent, following the bigger side each time, notes peeled off [micro-clusters]: 323→2 [2], 321→21 [12], 300→5 [3], 295→3 [3], 292→1 [1], 291→2 [1], 289→4 [2], 285→1 [1], 284→1 [1], 283→2 [1], 281→2 [1], 279→2 [1], 277→3 [1], 274→6 [2], 268→4 [1]. The direct tree, from its 154-note parent: 154→60, 94→33, 61→8, 53→23, 30→13.
+  Micro-clusters are mostly single notes: 67% of DBpedia's 1,214 units and 53% of 20NG's 4,402 hold 1 note; the largest hold 98 and 159.
+
+  Part 2, gates (seed 0, fixed-k baselines). Today = eval/results from 2026-12-17.
+
+  | Gate | DBpedia today | DBpedia V1 | DBpedia V2 | 20NG today | 20NG V1 | 20NG V2 |
+  |---|---|---|---|---|---|---|
+  | Quality top | FAIL 0.343 vs 0.350 | PASS 0.3505 vs 0.3502 | PASS 0.363 | PASS 0.553 vs 0.530 | PASS 0.582 | PASS 0.576 |
+  | Quality conservative | FAIL 0.600 vs 0.618 | **PASS 0.622** | FAIL 0.610 | FAIL 0.633 vs 0.636 | **PASS 0.650** | FAIL 0.624 |
+  | Quality balanced | PASS 0.634 vs 0.627 | PASS 0.659 | FAIL 0.621 | – | – | – |
+  | Robustness | PASS 0.424 vs 0.374 | PASS 0.432 | FAIL 0.354 | FAIL 0.403 vs 0.610 | FAIL 0.470 | FAIL 0.439 |
+  | Titles help (0.5-pt tolerance) | FAIL 0.261 vs 0.283 | PASS 0.410 vs 0.412 | FAIL 0.380 vs 0.393 | PASS 0.381 vs 0.360 | PASS 0.382 vs 0.367 | PASS 0.395 vs 0.360 |
+  | Junk-title robustness (≤ 3 pts) | PASS 1.4 | PASS −0.4 | PASS −0.7 | PASS 1.0 | PASS 0.8 | **FAIL 3.0** |
+  | Folder counts C < B < L | 76 < 172 < 294 | 77 < 217 < 297 | 76 < 252 < 376 | 22 < 69 < 208 | 21 < 69 < 210 | 23 < 70 < 212 |
+  | Seed stability ARI (info) | 0.444 | 0.423 | 0.352 | 0.394 | 0.452 | 0.449 |
+  | **Gated failures** | **3 of 13** | **0 of 13** | **4 of 13** | **2 of 12** | **1 of 12** | **3 of 12** |
+
+  Nesting (0), names, `_Unsorted`, determinism, churn and speed pass everywhere. The self-test passed: at unit weights the new code gives SciPy's Ward heights, and with weights it gives SciPy's heights on notes copied n_i times.
+Timings:     722 s wall, peak 2.34 GB. Part 1: tree builds DBpedia 4.5 / 5.3 / 4.6 / 3.7 s, 20NG 20.2 / 17.4 / 17.0 s (today / V1 / V2 / direct). Gates: DBpedia V1 107 s and V2 91 s against 92 s today; 20NG 223 s for both against 223 s. DBpedia V1's 107 s is 16% over today. V2 runs the same Ward code in 91 s, so the code itself is unlikely to be the cause; a guess is run-to-run variance. No other anomalies.
+Learned:
+  - **By the rule written before the run, V1 wins:** DBpedia goes from 3 to 0 gated failures and 20NG from 2 to 1, and no gate that passes today breaks. Total 5 → 1. V2 loses (7 failures).
+  - **V1 gains at every quality level, not from a shifted bar** (the k-means bars are fixed now): DBpedia 0.343 → 0.350, 0.600 → 0.622, 0.634 → 0.659; 20NG 0.553 → 0.582, 0.633 → 0.650. 20NG robustness rises too (0.403 → 0.470), but stays below k-means (0.610).
+  - **Caveats.** One seed. DBpedia's top-level pass is a tie (0.3505 vs 0.3502). Its titles pass sits inside the 0.5-point tolerance. Seed stability dips on DBpedia (0.444 → 0.423) and rises on 20NG (0.394 → 0.452).
+  - **Hypothesis 1 held for today's tree:** DBpedia's big region is a chain (14 of the first 15 splits peel; 49.5% of big nodes overall; the direct tree has none). 20NG's tree mostly isn't (3.5%).
+  - **The suggested cause was wrong, or at least incomplete.** V1 weights the micro-clusters and still peels as often (51.4%, 13 of 15), yet its largest folder falls from 302 to 116 and its quality rises. V2 removes most peels (11.5%) and is worse. So the peel share isn't what drives quality, and why V1 helps is unclear. Not measured: which notes V1 moves between folders.
+  - **Hypothesis 2 partly wrong.** V1 beats the direct tree's nested cuts (E14: 0.347 / 0.604 / 0.643), not just moves toward them. V2 is worse than V1, not at least as good. Exact Ward on raw centroids gives more Balanced folders (252) and lower AMI.
+  - Hypothesis 3: 20NG quality changed more than expected (+0.029, +0.017).
+  - Not adopted yet: changing the tree builder changes an organizer default, which needs the owner's approval. Before that, a check over several seeds would show whether the seed-0 gains hold.
