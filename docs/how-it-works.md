@@ -280,7 +280,7 @@ Because this step is the only use of the seed, it's also where seed stability is
 
 **Concept.** Merge the two closest groups, again and again, until everything is one group. The record of merges is a binary tree (a *dendrogram*). Ward linkage picks the merge that adds the least spread inside groups, which tends to give even-sized groups.
 
-**Where.** `organize/hierarchy.py`: `build_tree`, which calls `scipy.cluster.hierarchy.linkage(..., method="ward")`.
+**Where.** `organize/hierarchy.py`: `build_tree`. If any unit holds more than one note (above 4,000 notes), it calls `weighted_ward`, which weights each unit by its number of notes. Otherwise, when every unit is one note, it calls `scipy.cluster.hierarchy.linkage(..., method="ward")`; with all weights 1 the two give the same merge heights (`tests/test_hierarchy.py`).
 
 **In → out (example).**
 - 289 units go in. 288 merges come out, so the tree has 577 nodes.
@@ -290,9 +290,9 @@ Because this step is the only use of the seed, it's also where seed stability is
 **Design vs code.**
 - The design (§8.2) says **average** linkage. The code default is **Ward** (`Prefs.linkage = "ward"`).
 - Ward assumes Euclidean distances, but the code passes d′ from step 4. That's `1 − cos`, which for unit vectors is half the squared Euclidean distance, then shrunk by the pulls.
-- Each unit counts as one point, whatever its size, so above 4,000 notes Ward's size weighting sees units, not notes.
+- Units are weighted by their number of notes (since 2026-12-19, owner decision after experiments.md E17 and E18). Before that each unit counted as one point, whatever its size. Over seeds 0–9 the weighting raised Conservative AMI from 0.601 to 0.620 on DBpedia and from 0.631 to 0.640 on 20NG, Balanced on DBpedia from 0.636 to 0.662, and 20NG robustness from 0.398 to 0.463 (E18). Below 4,000 notes nothing changed: every unit is one note.
 
-The effect of all three is unmeasured. experiments.md E2 and E4 cover them.
+The effect of the first two is unmeasured; experiments.md E2 covers them. E17 also tried exact Ward on raw centroids (Euclidean distance, not `1 − cos`), with weights, and it scored worse than the weighted `1 − cos` version.
 
 **Knobs.** `Prefs.linkage`: `"ward"` (default) or `"average"`. SciPy also accepts `"complete"`.
 
@@ -564,7 +564,7 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    Neither dataset runs in CI by default: the `public_eval` job is manual.
 3. **Churn can't fail as written.** The churn gate (8) uses incremental mode, which never moves old notes. Replan movement is ungated: 34% in the 300-note example and 86% on 20NG. Seed ARI is only meaningful above 4,000 notes. Below that the seed is unused, and it always reads 1.0.
 4. **Blend re-homes few misfiled notes on real text.** 12 of 41 in the example, against ≥ 90% on synthetic. The synthetic folders and vocabulary may make it easy. Unmeasured on 20NG and DBpedia, which have no folders.
-5. **Ward on cosine distances, and units of different sizes treated as single points.** Not textbook Ward. The effect is unmeasured (experiments E2, E4).
+5. **Ward on cosine distances.** Not textbook Ward. Units are weighted by size since 2026-12-19 (E17, E18). The cosine distance itself is unmeasured on its own; E17's exact-Ward variant on raw centroids changed both things at once and scored worse (experiments E2).
 6. **Any note with a `date` goes to Journal** (step 3½). This must be decided before stage-1 extractors fill `date`.
 7. **New notes can grow a folder past 80**, because incremental mode never re-splits or renames.
 8. **Notes with an empty body and an informative title** are placed at the nearest folder with no similarity floor. Since `af6c41f` they nest (step 7). A duplicate whose original is title-only still goes to `_Unsorted`, because duplicates are resolved before title-only notes are placed.

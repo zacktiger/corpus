@@ -74,6 +74,11 @@ def build_tree(
     Distances are cosine distances between unit centroids, shrunk when units share a source folder
     (departure control) or link to each other (wikilinks):
         d' = d * (1 - link_weight * linkfrac) * (1 - folder_weight * samefolderfrac)
+
+    With Ward, units are weighted by their number of documents (`weighted_ward`), so a micro-cluster
+    of 8 notes counts as 8, not 1. When every unit is one document (corpora up to `direct_limit`) the
+    weights are all 1, and SciPy's Ward is used, which gives the same tree. Size weighting was adopted
+    on 2026-12-19 after experiments.md E17 and E18 (owner decision).
     """
     m = len(units)
     sizes = np.array([len(u) for u in units], dtype=np.int64)
@@ -109,18 +114,67 @@ def build_tree(
         d *= 1.0 - link_weight * frac
 
     np.fill_diagonal(d, 0.0)
-    z = linkage(squareform(d, checks=False), method=method)
+    if method == "ward" and (sizes > 1).any():
+        z = weighted_ward(d, sizes)
+    else:
+        z = linkage(squareform(d, checks=False), method=method)
 
     n_nodes = 2 * m - 1
     children = np.full((n_nodes, 2), -1, dtype=np.int64)
     size = np.zeros(n_nodes, dtype=np.int64)
     height = np.zeros(n_nodes)
     size[:m] = sizes
-    for i, (a, b, h, _) in enumerate(z):
+    for i, (a, b, h, *_) in enumerate(z):
         children[m + i] = (int(a), int(b))
         size[m + i] = size[int(a)] + size[int(b)]
         height[m + i] = h
     return Tree(units, children, size, n_nodes - 1, height)
+
+
+def weighted_ward(e: np.ndarray, w: np.ndarray) -> list[tuple[int, int, float]]:
+    """Ward linkage on m points with weights w (documents per unit), given their distances e.
+
+    A nearest-neighbour chain with Lance-Williams updates on squared distances. Two units of n_i and
+    n_j documents start at 2 n_i n_j / (n_i + n_j) * e_ij^2, SciPy's convention, so two single points
+    start at e_ij and unit weights give SciPy's Ward. Returns merges (node_a, node_b, height) in the
+    order found. Node ids are 0..m-1 for units and m+i for merge i, so children always precede parents
+    (rows are not sorted by height, unlike SciPy).
+    """
+    m = len(w)
+    size = np.asarray(w, dtype=np.float64).copy()
+    D = 2.0 * np.outer(size, size) / (size[:, None] + size[None, :]) * (np.asarray(e, dtype=np.float64) ** 2)
+    np.fill_diagonal(D, np.inf)
+    active = np.ones(m, bool)
+    node = np.arange(m)  # node id currently held by each slot
+    merges: list[tuple[int, int, float]] = []
+    chain: list[int] = []
+    for _ in range(m - 1):
+        while True:
+            if not chain:
+                chain.append(int(np.flatnonzero(active)[0]))
+            x = chain[-1]
+            y = int(np.argmin(D[x]))
+            if len(chain) > 1 and D[x, chain[-2]] <= D[x, y]:
+                y = chain[-2]  # prefer the previous chain element on ties, so the chain ends
+            if len(chain) > 1 and y == chain[-2]:
+                break
+            chain.append(y)
+        chain.pop()
+        chain.pop()
+        dxy = D[x, y]
+        merges.append((int(node[x]), int(node[y]), float(np.sqrt(dxy))))
+        sx, sy = size[x], size[y]
+        new = ((size + sx) * D[x] + (size + sy) * D[y] - size * dxy) / (size + sx + sy)
+        new[~active] = np.inf
+        new[x] = new[y] = np.inf
+        D[y] = new
+        D[:, y] = new
+        D[x] = np.inf
+        D[:, x] = np.inf
+        active[x] = False
+        size[y] = sx + sy
+        node[y] = m + len(merges) - 1
+    return merges
 
 
 @dataclass

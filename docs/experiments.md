@@ -534,3 +534,4 @@ Learned:
   - **Hypothesis 2 held.** DBpedia top is a coin flip against the bar (V1 clears 6 of 10, today 5 of 10). Conservative goes from clearing 0 of 10 seeds to 7 of 10 (DBpedia), and from 3 of 9 to 8 of 9 (20NG).
   - **Hypothesis 3 held.** 20NG robustness rises at every seed (0.398 → 0.463), still far below k-means (0.610). DBpedia robustness is unchanged (0.432 vs 0.434, 5 of 10 wins).
   - Missing 20NG seed 9 could change any tally by at most one.
+  - **Adopted 2026-12-19 (owner decision):** `hierarchy.build_tree` now uses size-weighted Ward (`weighted_ward`) whenever a unit holds more than one note.
