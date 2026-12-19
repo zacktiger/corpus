@@ -60,19 +60,19 @@ Neither setting edits, merges or deletes a note, and your originals are never to
 
 ## Where things stand
 
-*Updated 2026-12-17, after the k-means baselines moved to a fixed k (the number of real categories).* Short version: the organizer engine works and is measured; nothing a user touches exists yet.
+*Updated 2026-12-19, after the tree builder started weighting micro-clusters by their number of notes (experiments E17, E18).* Short version: the organizer engine works and is measured; nothing a user touches exists yet.
 
 | Part | State |
 |---|---|
 | Design ([docs/product-design.md](docs/product-design.md)) | written; §13.1 adds an opt-in Claude rewriter (designed only) |
 | Organizer core (`src/corpus/organize`) | built and run from the command line on prepared data; doesn't read your files or move anything |
 | Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups, DBpedia, every stage-0 gate from design §9 |
-| Tests and CI | 53 tests pass; CI green |
-| 20 Newsgroups (18,846 posts) | 10 of 12 gates pass. Fails: robustness (0.403 vs k-means 0.610) and Conservative quality (0.633 vs 0.636) |
-| DBpedia (5,000 abstracts) | 10 of 13 gates pass. Fails: quality at the top and Conservative levels (0.343 vs 0.350, 0.600 vs 0.618), titles vs body-only (0.261 vs 0.283) |
+| Tests and CI | 56 tests pass locally; CI not checked since this change |
+| 20 Newsgroups (18,846 posts) | 11 of 12 gates pass. Fails: robustness (0.470 vs k-means 0.610) |
+| DBpedia (5,000 abstracts) | 13 of 13 gates pass. The top level only ties k-means (0.3505 vs 0.3502), and across 10 seeds clears it at 6 |
 | Reading your real files, the library, previews, simplify | not started (stages 1–3) |
 
-The structure gates all pass: nesting, names, determinism, speed, `_Unsorted`, and no churn when notes are added. Grouping quality is about the same as plain k-means, not better. Experiments and their results: [docs/experiments.md](docs/experiments.md). How it works, step by step: [docs/how-it-works.md](docs/how-it-works.md).
+The structure gates all pass: nesting, names, determinism, speed, `_Unsorted`, and no churn when notes are added. Grouping quality is now a little above plain k-means at the Conservative and Balanced levels over 10 seeds, and level with it at the top. Robustness on 20 Newsgroups is the one gate still failing. Experiments and their results: [docs/experiments.md](docs/experiments.md). How it works, step by step: [docs/how-it-works.md](docs/how-it-works.md).
 
 Stage 0 is done when every public-data gate passes. Nothing in stage 1 starts before that.
 

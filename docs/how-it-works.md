@@ -540,25 +540,26 @@ The thresholds are the design's guesses, fixed before the first run (§9).
    - Design §9 lists this quality gate only for 20NG and DBpedia, not synthetic.
    - **Decided 2026-12-14:** the baseline is now the mean of 10 k-means seeds, and synthetic quality is reported, not gated. The threshold is unchanged.
    - With the honest baseline, synthetic top~coarse sits just below the k-means mean (0.896 vs 0.901, range 0.894–0.909) and fine sits just above (0.940 vs 0.936). Quality is judged on 20NG and DBpedia, where it currently fails.
-2. **The public-data runs.** Results are in `eval/results/`, from 2026-12-17: default title mode gated concat, k-means baselines at a fixed k (gate 7 and 10 rows above). Values in brackets are the 2026-12-16 runs, when k-means used our own k. Re-runs with cached embeddings take 223 s (20NG) and 92 s (DBpedia); the extra k-means at our own k (kept as info) is the likely reason they are slower than the earlier 163 s and 61 s. The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
+2. **The public-data runs.** Results are in `eval/results/`, from 2026-12-19: default title mode gated concat, k-means baselines at a fixed k (gate 7 and 10 rows above), size-weighted Ward (step 6). Values in brackets are the 2026-12-17 runs, before size weighting, with the same fixed-k bars. Re-runs with cached embeddings take 215 s (20NG) and 89 s (DBpedia), peak memory 2.44 GB and 1.67 GB. The first, uncached runs took 78 and 28 minutes, almost all of it embedding.
 
    | Gate | 20NG | DBpedia |
    |---|---|---|
    | Nesting | PASS, 0 (was 115 before `af6c41f`) | PASS, 0 |
-   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.403 vs 0.610 at k 60 [0.403 vs 0.565 at k 69] | PASS 0.424 vs 0.374 at k 227 [FAIL 0.424 vs 0.426 at k 172] |
-   | Seed ARI (info only; target 0.9) | 0.394 | 0.444 |
-   | Quality, top level (AMI ≥ k-means mean at gold k) | PASS 0.553 vs 0.530 at k 7 (range 0.527–0.554) [PASS 0.553 vs 0.545] | **FAIL** 0.343 vs 0.350 at k 9 (0.337–0.361) [FAIL 0.343 vs 0.348] |
-   | Quality, Conservative | **FAIL** 0.633 vs 0.636 at k 20 (0.629–0.643) [PASS 0.633 vs 0.630] | **FAIL** 0.600 vs 0.618 at k 70 (0.607–0.631) [FAIL 0.600 vs 0.613] |
-   | Quality, Balanced | – | PASS 0.634 vs 0.627 at k 219 (0.609–0.638) [FAIL 0.634 vs 0.653] |
-   | Title gate | PASS gated concat 0.381 vs body-only 0.360 | **FAIL** gated concat 0.261 vs body-only 0.283 |
-   | Junk-title robustness (≤ 3 points lost) | PASS 1.0 | PASS 1.4 |
+   | Robustness (drop 10%, ARI ≥ flat k-means) | **FAIL** 0.470 vs 0.610 at k 60 [0.403] | PASS 0.432 vs 0.374 at k 227 [0.424] |
+   | Seed ARI (info only; target 0.9) | 0.452 [0.394] | 0.423 [0.444] |
+   | Quality, top level (AMI ≥ k-means mean at gold k) | PASS 0.582 vs 0.530 at k 7 (range 0.527–0.554) [0.553] | PASS 0.350 vs 0.350 at k 9 (0.337–0.361) [FAIL 0.343]; unrounded 0.3505 vs 0.3502 |
+   | Quality, Conservative | PASS 0.650 vs 0.636 at k 20 (0.629–0.643) [FAIL 0.633] | PASS 0.622 vs 0.618 at k 70 (0.607–0.631) [FAIL 0.600] |
+   | Quality, Balanced | – | PASS 0.659 vs 0.627 at k 219 (0.609–0.638) [0.634] |
+   | Title gate (0.5-point tolerance) | PASS gated concat 0.382 vs body-only 0.367 [0.381 vs 0.360] | PASS gated concat 0.410 vs body-only 0.412 [FAIL 0.261 vs 0.283] |
+   | Junk-title robustness (≤ 3 points lost) | PASS 0.8 [1.0] | PASS −0.4 [1.4] |
    | Speed, names, `_Unsorted`, determinism, monotonic counts, churn | PASS | PASS |
 
-   - **What the fixed k changed:** our own scores are identical to the day before; only the bars moved. On DBpedia, k-means at the true 219 categories scores lower than at our 172 (0.627 vs 0.653), so Balanced passes. On 20NG, k-means at the true 20 groups scores higher than at our 22 (0.636 vs 0.630), so Conservative now fails by 0.003. Our folder count still affects our own score, but no longer the bar.
-   - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped. On DBpedia we now beat k-means at the fixed k. Seed ARI is low for k-means too (E4), so it isn't gated.
-   - **Where 20NG's robustness goes** (experiments.md E13): at Balanced, ARI 0.405 after a full rebuild. Keeping the full run's micro-clusters raises it to 0.596, and keeping its tree too raises it to 0.953. So the cuts are stable, and the movement comes from re-drawing the micro-clusters and, more, from rebuilding the Ward tree on slightly changed units.
-   - **Why DBpedia quality is low** (experiments.md E14): not seed luck (ours spans 0.624–0.647 at Balanced over 10 seeds; k-means 0.646–0.660). The size-target cut (step 7) peels a few outlying notes off a parent, attaches them back as "tiny" parts, and leaves the rest unsplit: 56% of notes sit in Balanced folders over 3× the target, against 1.5% for k-means. A tree on notes cut globally at the same folder counts scores 0.677, above k-means' 0.653 (one run; tested only at 5,000 notes).
-   - **Titles:** the blend was replaced by gated concat on 2026-12-16 (design §8.2). AMI rose by about 0.05–0.10 on both datasets, for us and for k-means alike, since both use the same vectors. On 20NG titles clearly help (0.381 vs body-only 0.360 pair-F1). On DBpedia, whose titles are entity names, body-only is still best (0.283 vs 0.261).
+   - **What size weighting changed** (2026-12-19, experiments.md E17, E18): 20NG goes from 2 failures to 1, DBpedia from 3 to 0. These are one run at seed 0. Over seeds 0–9 (E18), the gains hold at Conservative and Balanced. DBpedia's top level is a coin flip against the bar (clears at 6 of 10 seeds), and 20NG's gains are smaller than this run shows (top +0.010, Conservative +0.009 on average). DBpedia's title pass is inside the 0.5-point tolerance.
+   - **What the fixed k changed** (2026-12-17, before size weighting): our own scores were identical to the day before; only the bars moved. On DBpedia, k-means at the true 219 categories scores lower than at our 172 (0.627 vs 0.653), so Balanced passes. On 20NG, k-means at the true 20 groups scores higher than at our 22 (0.636 vs 0.630), so Conservative now fails by 0.003. Our folder count still affects our own score, but no longer the bar.
+   - **Robustness:** on 20NG the plan moves much more than k-means when 10% of notes are dropped (0.470 vs 0.610, up from 0.403 before size weighting). On DBpedia we beat k-means at the fixed k. Seed ARI is low for k-means too (E4), so it isn't gated.
+   - **Where 20NG's robustness goes** (experiments.md E13, before size weighting): at Balanced, ARI 0.405 after a full rebuild. Keeping the full run's micro-clusters raises it to 0.596, and keeping its tree too raises it to 0.953. So the cuts are stable, and the movement comes from re-drawing the micro-clusters and, more, from rebuilding the Ward tree on slightly changed units.
+   - **Why DBpedia quality was low** (experiments.md E14, before size weighting): not seed luck (ours spans 0.624–0.647 at Balanced over 10 seeds; k-means 0.646–0.660). The size-target cut (step 7) peels a few outlying notes off a parent, attaches them back as "tiny" parts, and leaves the rest unsplit: 56% of notes sit in Balanced folders over 3× the target, against 1.5% for k-means. A tree on notes cut globally at the same folder counts scores 0.677, above k-means' 0.653 (one run; tested only at 5,000 notes).
+   - **Titles:** the blend was replaced by gated concat on 2026-12-16 (design §8.2). AMI rose by about 0.05–0.10 on both datasets, for us and for k-means alike, since both use the same vectors. On 20NG titles clearly help (0.381 vs body-only 0.360 pair-F1). On DBpedia, whose titles are entity names, body-only was ahead before size weighting (0.283 vs 0.261); now the two are level (0.412 vs 0.410).
    - **Replan after adding 10% new notes** changed the folder id of about **86%** of existing notes on both datasets (`replan_moved_share`; not gated).
 
    Neither dataset runs in CI by default: the `public_eval` job is manual.
