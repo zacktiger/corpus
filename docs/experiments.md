@@ -503,7 +503,7 @@ Learned:
   - Hypothesis 3: 20NG quality changed more than expected (+0.029, +0.017).
   - Not adopted yet: changing the tree builder changes an organizer default, which needs the owner's approval. Before that, a check over several seeds would show whether the seed-0 gains hold.
 
-### E18: Do E17's weighted-Ward gains hold over 10 seeds?            STATUS: RUNNING
+### E18: Do E17's weighted-Ward gains hold over 10 seeds?            STATUS: DONE
 Date:        2026-12-19
 Question:    E17 ran one seed. Over organizer seeds 0–9, does V1 (size-weighted Ward) beat today's tree on quality and robustness, and does it clear the fixed k-means bars at most seeds?
 Hypothesis:  (written before the run)
@@ -514,6 +514,23 @@ Hypothesis:  (written before the run)
 Setup:       `experiments/e18_weighted_ward_seeds.py`. For each seed and each tree (today, V1), it builds the three presets and scores AMI at the matched levels the same way as `evaluate`. Robustness uses the harness's 3 drop draws, fixed at eval seed 0, so the k-means bars don't move. Only the organizer seed varies. The k-means bars are read from eval/results (2026-12-17); they don't depend on the organizer. V1 is the E17 build function. The organizer default is not changed. Check: seed 0 must reproduce eval/results (today) and E17 (V1).
 Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
 Metric:      AMI per matched level and robustness ARI: mean, range and wins over seeds; seeds clearing each fixed bar
-Result:      –
-Timings:     –
-Learned:     –
+Result:      DBpedia over seeds 0–9; 20NG over seeds 0–8. The run stopped on the memory floor (1.3 GB free, exit 3) during its very last organize call, 20NG seed 9 V1, so 20NG seed 9 is left out for both trees. Mean [min, max]. "V1 wins" = seeds where V1 > today. "Clears" = seeds at or above the k-means bar.
+
+  | Metric | k-means bar | today | V1 | V1 wins | clears: today / V1 |
+  |---|---|---|---|---|---|
+  | DBpedia top | 0.350 | 0.347 [0.320, 0.366] | 0.355 [0.337, 0.376] | 8 of 10 | 5 / 6 of 10 |
+  | DBpedia conservative | 0.618 | 0.601 [0.590, 0.610] | 0.620 [0.613, 0.627] | 10 of 10 | 0 / 7 of 10 |
+  | DBpedia balanced | 0.627 | 0.636 [0.624, 0.647] | 0.662 [0.651, 0.673] | 10 of 10 | 9 / 10 of 10 |
+  | DBpedia robustness | 0.374 | 0.432 [0.374, 0.463] | 0.434 [0.410, 0.459] | 5 of 10 | 9 / 10 of 10 |
+  | 20NG top | 0.530 | 0.560 [0.529, 0.587] | 0.570 [0.543, 0.592] | 5 of 9 | 8 / 9 of 9 |
+  | 20NG conservative | 0.636 | 0.631 [0.617, 0.638] | 0.640 [0.630, 0.650] | 8 of 9 | 3 / 8 of 9 |
+  | 20NG robustness | 0.610 | 0.398 [0.391, 0.403] | 0.463 [0.434, 0.492] | 9 of 9 | 0 / 0 of 9 |
+
+  Check: seed 0 reproduces eval/results for today (0.3429 / 0.5996 / 0.6336, robustness draws 0.4137 / 0.4324 / 0.4257; 20NG 0.5533 / 0.6334, draws 0.4044 / 0.3962 / 0.4071) and E17 for V1 (0.3505 / 0.6219 / 0.6585; 20NG 0.5821 / 0.6496, robustness 0.4696). Balanced folder counts: DBpedia today 153–172, V1 204–226 (target 227); 20NG 68–71 for both.
+Timings:     27 min wall. One seed, one tree (presets plus 3 drop rebuilds): DBpedia 13–18 s, except seeds 6–7 at 24–32 s for both trees. 20NG today 58–78 s (mean 65), V1 55–80 s (mean 70, +7%). The slow DBpedia seeds coincide with free memory falling toward the floor, which stopped the run 20 minutes later; a guess is memory pressure from other programs. Not measured. The embedder spent 87 s checking model files online during the smoke run, even with cached vectors. It's outside the timed sections, and the cause is unclear.
+Learned:
+  - **The decision rule holds:** V1's mean is above today's at the conservative and balanced levels on both datasets, and wins at 10/10, 10/10 (DBpedia) and 8/9 (20NG) seeds.
+  - **Hypothesis 1 mostly held.** V1's mean is higher at every level. The margins on 20NG are smaller than E17's seed 0 suggested: top +0.010 (E17 +0.029), conservative +0.009 (E17 +0.017), so seed 0 was a good draw for V1. 20NG top: V1 wins only 5 of 9.
+  - **Hypothesis 2 held.** DBpedia top is a coin flip against the bar (V1 clears 6 of 10, today 5 of 10). Conservative goes from clearing 0 of 10 seeds to 7 of 10 (DBpedia), and from 3 of 9 to 8 of 9 (20NG).
+  - **Hypothesis 3 held.** 20NG robustness rises at every seed (0.398 → 0.463), still far below k-means (0.610). DBpedia robustness is unchanged (0.432 vs 0.434, 5 of 10 wins).
+  - Missing 20NG seed 9 could change any tally by at most one.
