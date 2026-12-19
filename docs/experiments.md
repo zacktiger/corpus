@@ -502,3 +502,18 @@ Learned:
   - **Hypothesis 2 partly wrong.** V1 beats the direct tree's nested cuts (E14: 0.347 / 0.604 / 0.643), not just moves toward them. V2 is worse than V1, not at least as good. Exact Ward on raw centroids gives more Balanced folders (252) and lower AMI.
   - Hypothesis 3: 20NG quality changed more than expected (+0.029, +0.017).
   - Not adopted yet: changing the tree builder changes an organizer default, which needs the owner's approval. Before that, a check over several seeds would show whether the seed-0 gains hold.
+
+### E18: Do E17's weighted-Ward gains hold over 10 seeds?            STATUS: RUNNING
+Date:        2026-12-19
+Question:    E17 ran one seed. Over organizer seeds 0–9, does V1 (size-weighted Ward) beat today's tree on quality and robustness, and does it clear the fixed k-means bars at most seeds?
+Hypothesis:  (written before the run)
+             1. V1's mean AMI is above today's at every matched level on both datasets, by about the E17 margins (DBpedia +0.01 / +0.02 / +0.02, 20NG +0.03 / +0.02), and V1 is higher at most seeds (at least 7 of 10) per level.
+             2. DBpedia top level is a coin flip against the bar (E17: 0.3505 vs 0.3502), so V1 clears it at roughly half the seeds. Conservative and Balanced clear their bars at most seeds.
+             3. Robustness: V1 above today on 20NG at most seeds (E17: 0.470 vs 0.403), still below k-means (0.610). DBpedia about the same as today (E17: 0.432 vs 0.424).
+             V1 is worth proposing as the default only if hypothesis 1 holds at the conservative and balanced levels on both datasets.
+Setup:       `experiments/e18_weighted_ward_seeds.py`. For each seed and each tree (today, V1), it builds the three presets and scores AMI at the matched levels the same way as `evaluate`. Robustness uses the harness's 3 drop draws, fixed at eval seed 0, so the k-means bars don't move. Only the organizer seed varies. The k-means bars are read from eval/results (2026-12-17); they don't depend on the organizer. V1 is the E17 build function. The organizer default is not changed. Check: seed 0 must reproduce eval/results (today) and E17 (V1).
+Dataset:     DBpedia (5,000), 20NG (18,846); cached bge-small vectors
+Metric:      AMI per matched level and robustness ARI: mean, range and wins over seeds; seeds clearing each fixed bar
+Result:      –
+Timings:     –
+Learned:     –
