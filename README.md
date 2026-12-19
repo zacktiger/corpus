@@ -67,7 +67,7 @@ Neither setting edits, merges or deletes a note, and your originals are never to
 | Design ([docs/product-design.md](docs/product-design.md)) | written; §13.1 adds an opt-in Claude rewriter (designed only) |
 | Organizer core (`src/corpus/organize`) | built and run from the command line on prepared data; doesn't read your files or move anything |
 | Evaluation harness (`src/corpus/eval`) | built: synthetic data, 20 Newsgroups, DBpedia, every stage-0 gate from design §9 |
-| Tests and CI | 56 tests pass locally; CI not checked since this change |
+| Tests and CI | 56 tests pass; CI green |
 | 20 Newsgroups (18,846 posts) | 11 of 12 gates pass. Fails: robustness (0.470 vs k-means 0.610) |
 | DBpedia (5,000 abstracts) | 13 of 13 gates pass. The top level only ties k-means (0.3505 vs 0.3502), and across 10 seeds clears it at 6 |
 | Reading your real files, the library, previews, simplify | not started (stages 1–3) |
